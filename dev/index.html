@@ -66,7 +66,7 @@ julia&gt; integrate(x * sin(a * x), x; symbolic = true, detailed = false)
 julia&gt; integrate(x * sin(a * x), (x, 0, 1); symbolic = true, detailed = false)
 (sin(a) - a*cos(a)) / (a^2)</code></pre><p><strong>Arguments</strong></p><ul><li><code>eq</code>: Scalar symbolic integrand. Arrays are rejected; use broadcasting for elementwise integration.</li><li><code>x</code>: Independent symbolic variable. Omit it only for an expression with exactly one variable. Pass <code>(x, lower, upper)</code> to request a definite integral.</li></ul><p><strong>Keyword Arguments</strong></p><ul><li><code>abstol</code> (default: <code>1e-6</code>): the desired tolerance</li><li><code>num_steps</code> (default: <code>2</code>): the number of different steps with expanding basis to be tried</li><li><code>num_trials</code> (default: <code>10</code>): the number of trials in each step (no changes to the basis)</li><li><code>show_basis</code> (default: <code>false</code>): Print the generated candidate basis.</li><li><code>bypass</code> (default: <code>false</code>): Solve the complete expression rather than splitting it into terms.</li><li><code>symbolic</code> (default: <code>false</code>): Attempt the symbolic solver first. This is forced when the integrand has symbolic constants.</li><li><code>max_basis</code> (default: <code>100</code>): the maximum number of candidate terms to consider</li><li><code>verbose</code> (default: <code>false</code>): Print solver diagnostics.</li><li><code>complex_plane</code> (default: <code>true</code>): Sample verification points in the complex plane. Set to <code>false</code> to sample on the real axis.</li><li><code>radius</code> (default: <code>5.0</code>): Radius of the verification-point disk.</li><li><code>opt</code> (default: <code>STLSQ(exp.(-10:1:0))</code>): the sparse regression optimizer (from DataDrivenSparse)</li><li><code>homotopy</code> (default: <code>true</code>): <em>deprecated</em>, will be removed in a future version</li><li><code>use_optim</code> (default: <code>false</code>): <em>deprecated</em>, will be removed in a future version</li><li><code>detailed</code> (default: <code>true</code>): Return <code>(solved, unsolved, err)</code>. When <code>false</code>, return only a complete solution or <code>nothing</code>.</li></ul><p><strong>Returns</strong></p><p>When <code>detailed = true</code>, return <code>(solved, unsolved, err)</code>, where</p><pre><code class="language-julia hljs">solved: the solved integral
 unsolved: the residual unsolved portion of the input
-err: the numerical error in reaching the solution</code></pre><p>When <code>detailed = false</code>, return the complete integral or <code>nothing</code>.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/SciML/SymbolicNumericIntegration.jl/blob/790be1fe10f6fddf2ce3704399cbceb9c1e76200/src/integral.jl#L1-L62">source</a></section></details></article><h2 id="Testing"><a class="docs-heading-anchor" href="#Testing">Testing</a><a id="Testing-1"></a><a class="docs-heading-anchor-permalink" href="#Testing" title="Permalink"></a></h2><p><code>test/runtests.jl</code> contains a test suite of 170 easy to moderate test integrals (can be run by calling <code>test_integrals</code>). Currently, <strong>SymbolicNumericIntegration.jl</strong> solves more than 95% of its test suite.</p><p>Additionally, 12 test suites from the <em>Rule-based Integrator</em> (<a href="https://rulebasedintegration.org/">Rubi</a>) are included in the <code>/test</code> directory. For example, we can test the first one as below. <em>Axiom</em> refers to the format of the test files)</p><pre><code class="nohighlight hljs">using SymbolicNumericIntegration
+err: the numerical error in reaching the solution</code></pre><p>When <code>detailed = false</code>, return the complete integral or <code>nothing</code>.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/SciML/SymbolicNumericIntegration.jl/blob/dd35b43927e1d69f208e81219a0336c8da8b098a/src/integral.jl#L1-L62">source</a></section></details></article><h2 id="Testing"><a class="docs-heading-anchor" href="#Testing">Testing</a><a id="Testing-1"></a><a class="docs-heading-anchor-permalink" href="#Testing" title="Permalink"></a></h2><p><code>test/runtests.jl</code> contains a test suite of 170 easy to moderate test integrals (can be run by calling <code>test_integrals</code>). Currently, <strong>SymbolicNumericIntegration.jl</strong> solves more than 95% of its test suite.</p><p>Additionally, 12 test suites from the <em>Rule-based Integrator</em> (<a href="https://rulebasedintegration.org/">Rubi</a>) are included in the <code>/test</code> directory. For example, we can test the first one as below. <em>Axiom</em> refers to the format of the test files)</p><pre><code class="nohighlight hljs">using SymbolicNumericIntegration
 include(&quot;test/axiom.jl&quot;)  # note, you may need to use the correct path
 
 L = convert_axiom(:Apostle)   # can also use L = convert_axiom(1)  
@@ -85,9 +85,9 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 112 × AMD EPYC 7663 56-Core Processor
+  CPU: 192 × AMD EPYC 9455 48-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver5)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
@@ -185,14 +185,14 @@ Environment:
   <span class="sgr90">[63c18a36] </span>KernelAbstractions v0.10.10
   <span class="sgr90">[4ee993da] </span>KernelInterface v0.5.0
   <span class="sgr90">[ba0b0d4f] </span>Krylov v0.10.13
-  <span class="sgr90">[2faa5264] </span>LHLFactorization v2.5.0
-  <span class="sgr90">[929cbde3] </span>LLVM v10.12.0
+  <span class="sgr90">[2faa5264] </span>LHLFactorization v2.6.0
+  <span class="sgr90">[929cbde3] </span>LLVM v10.13.0
   <span class="sgr90">[11f193de] </span>LMDB v3.0.2
   <span class="sgr90">[b964fa9f] </span>LaTeXStrings v1.4.1
   <span class="sgr90">[0e77f7df] </span>LazilyInitializedFields v1.3.0
   <span class="sgr90">[21706172] </span>LazyJLLWrappers v1.2.7
   <span class="sgr90">[87fe0de2] </span>LineSearch v0.1.22
-  <span class="sgr90">[7ed4a6bd] </span>LinearSolve v5.22.0
+  <span class="sgr90">[7ed4a6bd] </span>LinearSolve v5.23.1
   <span class="sgr90">[2ab3a3ac] </span>LogExpFunctions v1.0.6
   <span class="sgr90">[e6f89c97] </span>LoggingExtras v1.3.0
   <span class="sgr90">[c2834f40] </span>MLCore v1.1.0
@@ -202,14 +202,14 @@ Environment:
   <span class="sgr90">[a3da1e36] </span>MatchMaker v1.3.3
   <span class="sgr90">[bb5d69b7] </span>MaybeInplace v0.1.9
   <span class="sgr90">[e1d29d7a] </span>Missings v1.2.1
-  <span class="sgr90">[7771a370] </span>ModelingToolkitBase v1.85.2
+  <span class="sgr90">[7771a370] </span>ModelingToolkitBase v1.85.3
   <span class="sgr90">[2e0e35c7] </span>Moshi v0.3.13
   <span class="sgr90">[46d2c3a1] </span>MuladdMacro v0.2.8
   <span class="sgr90">[102ac46a] </span>MultivariatePolynomials v0.6.7
   <span class="sgr90">[d8a4904e] </span>MutableArithmetics v1.9.5
   <span class="sgr90">[872c559c] </span>NNlib v0.9.62
   <span class="sgr90">[77ba4419] </span>NaNMath v1.2.0
-  <span class="sgr90">[be0214bd] </span>NonlinearSolveBase v2.58.1
+  <span class="sgr90">[be0214bd] </span>NonlinearSolveBase v2.58.2
   <span class="sgr90">[5959db7a] </span>NonlinearSolveFirstOrder v2.11.2
   <span class="sgr90">[6fe1bfb0] </span>OffsetArrays v1.18.0
   <span class="sgr90">[bac558e1] </span>OrderedCollections v2.0.3
@@ -224,7 +224,7 @@ Environment:
   <span class="sgr90">[08abe8d2] </span>PrettyTables v3.5.1
   <span class="sgr90">[27ebfcd6] </span>Primes v0.5.7
   <span class="sgr90">[43287f4e] </span>PtrArrays v1.4.0
-  <span class="sgr90">[0c0d3e7f] </span>PureKLU v1.7.2
+  <span class="sgr90">[0c0d3e7f] </span>PureKLU v1.8.0
   <span class="sgr90">[1fd47b50] </span>QuadGK v2.11.3
   <span class="sgr90">[74087812] </span>Random123 v1.7.1
   <span class="sgr90">[e6cf234a] </span>RandomNumbers v1.6.0
@@ -241,7 +241,7 @@ Environment:
   <span class="sgr90">[7e49a35a] </span>RuntimeGeneratedFunctions v0.5.28
   <span class="sgr90">[9dfe8606] </span>SCCNonlinearSolve v1.17.0
   <span class="sgr90">[71d1d633] </span>SPIRVIntrinsics v1.6.2
-  <span class="sgr90">[0bca4576] </span>SciMLBase v3.63.0
+  <span class="sgr90">[0bca4576] </span>SciMLBase v3.63.1
   <span class="sgr90">[19f34311] </span>SciMLJacobianOperators v0.1.21
   <span class="sgr90">[a6db7da4] </span>SciMLLogging v2.1.1
   <span class="sgr90">[c0aeaf25] </span>SciMLOperators v1.30.7
@@ -257,7 +257,7 @@ Environment:
   <span class="sgr90">[a2af1166] </span>SortingAlgorithms v1.2.3
   <span class="sgr90">[a57abbd0] </span>SparseColumnPivotedQR v2.2.1
   <span class="sgr90">[276daf66] </span>SpecialFunctions v2.9.2
-<span class="sgr33">⌅</span> <span class="sgr90">[d9f839d0] </span>SpecializedDeepcopy v0.2.2
+<span class="sgr33">⌅</span> <span class="sgr90">[d9f839d0] </span>SpecializedDeepcopy v0.2.3
   <span class="sgr90">[0c0c59c1] </span>StarAlgebras v0.4.7
   <span class="sgr90">[90137ffa] </span>StaticArrays v1.9.26
   <span class="sgr90">[1e83bf80] </span>StaticArraysCore v1.4.5
@@ -268,7 +268,7 @@ Environment:
   <span class="sgr90">[892a3eda] </span>StringManipulation v0.6.1
   <span class="sgr90">[ec057cc2] </span>StructUtils v2.12.1
   <span class="sgr90">[2efcf032] </span>SymbolicIndexingInterface v0.3.58
-  <span class="sgr90">[19f23fe9] </span>SymbolicLimits v1.3.2
+  <span class="sgr90">[19f23fe9] </span>SymbolicLimits v1.3.3
   <span class="sgr90">[78aadeae] </span>SymbolicNumericIntegration v1.12.2 `~/_work/SymbolicNumericIntegration.jl/SymbolicNumericIntegration.jl`
   <span class="sgr90">[d1185830] </span>SymbolicUtils v4.58.1
   <span class="sgr90">[0c5d862f] </span>Symbolics v7.53.6
@@ -358,4 +358,4 @@ Environment:
   <span class="sgr90">[8e850b90] </span>libblastrampoline_jll v5.15.0+0
   <span class="sgr90">[8e850ede] </span>nghttp2_jll v1.70.0+0
   <span class="sgr90">[3f19e933] </span>p7zip_jll v17.8.5+0
-<span class="sgr36"><span class="sgr1">Info</span></span> Packages marked with <span class="sgr33">⌅</span> have new versions available but compatibility constraints restrict them from upgrading. To see why use `status --outdated -m`</code></pre></details><p>You can also download the <a href="https://github.com/SciML/SymbolicNumericIntegration.jl/tree/gh-pages/v1.12.2/assets/Manifest.toml">manifest</a> file and the <a href="https://github.com/SciML/SymbolicNumericIntegration.jl/tree/gh-pages/v1.12.2/assets/Project.toml">project</a> file.</p></article><nav class="docs-footer"><a class="docs-footer-nextpage" href="symbolicnumericintegration/">Public API »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 22 December 2026 17:37">Tuesday 22 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+<span class="sgr36"><span class="sgr1">Info</span></span> Packages marked with <span class="sgr33">⌅</span> have new versions available but compatibility constraints restrict them from upgrading. To see why use `status --outdated -m`</code></pre></details><p>You can also download the <a href="https://github.com/SciML/SymbolicNumericIntegration.jl/tree/gh-pages/v1.12.2/assets/Manifest.toml">manifest</a> file and the <a href="https://github.com/SciML/SymbolicNumericIntegration.jl/tree/gh-pages/v1.12.2/assets/Project.toml">project</a> file.</p></article><nav class="docs-footer"><a class="docs-footer-nextpage" href="symbolicnumericintegration/">Public API »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 23 December 2026 02:32">Wednesday 23 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
