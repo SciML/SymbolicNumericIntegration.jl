@@ -325,8 +325,8 @@ function decompose_rational(eq)
     F = unique(F)
 
     n = length(F)
-    A = zeros(Complex, (n, n))
-    b = zeros(Complex, n)
+    A = zeros(Complex{Float64}, (n, n))
+    b = zeros(Complex{Float64}, n)
 
     for i in 1:n
         x₀ = test_point(false, 1.0)
