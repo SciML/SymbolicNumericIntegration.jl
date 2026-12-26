@@ -26,38 +26,6 @@ terms(eq) = terms(ops(eq)...)
 terms(::Add, eq) = [t for t in arguments(eq)]
 terms(::Any, eq) = [eq]
 
-factors(eq, x) = factors(ops(eq)..., x)
-factors(::Any, eq, x) = isdependent(eq, x) ? [one(x), eq] : [one(x)]
-
-function factors(::Pow, eq, x)
-    p, k = arguments(eq)
-    return [p^(i * sign(k)) for i in 0:abs(k)]
-end
-
-function factors(::Mul, eq, x)
-    terms = [factors(q, x) for q in arguments(eq)]
-    n = length(terms)
-
-    l = Any[one(x)]
-
-    for j in 1:n
-        m = length(l)
-        for t in terms[j]
-            for k in 1:m
-                push!(l, l[k] * t)
-            end
-        end
-    end
-
-    return unique(l)
-end
-
-extract_power(::Pow, eq) = [arguments(eq)[2]]
-extract_power(::Term, eq) = [1]
-extract_power(::Mul, eq) = union([extract_power(t) for t in arguments(eq)]...)
-extract_power(::Any, eq) = []
-extract_power(eq) = extract_power(ops(eq)...)
-
 ###############################################################################
 
 is_var(eq) = isequal(eq, var(eq))
