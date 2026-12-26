@@ -72,23 +72,6 @@ function leading(eq, x)
     return l
 end
 
-# deg(p) returns the degree of p if p is a polynomial
-deg(::Add, p, x) = maximum(deg(t, x) for t in arguments(p))
-deg(::Mul, p, x) = sum(deg(t, x) for t in arguments(p); init = 0)
-
-function deg(::Pow, p, x)
-    if !isequal(arguments(p)[1], x)
-        return 0
-    end
-    return arguments(p)[2]
-end
-
-deg(::Sym, p, x) = isequal(p, x) ? 1 : 0
-deg(::Term, p, x) = 0
-deg(::Any, p, x) = 0
-
-deg(p, x) = deg(ops(p)..., x)
-
 # var(p) returns the unique variable of an expression (is exists)
 function var(p)
     vars = get_variables(p)
