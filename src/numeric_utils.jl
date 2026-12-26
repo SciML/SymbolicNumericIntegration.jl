@@ -17,8 +17,6 @@ function test_point(complex_plane, radius)
     end
 end
 
-accept_solution(eq::ExprCache, x, sol, radius) = accept_solution(expr(eq), x, sol, radius)
-
 function accept_solution(eq, x, sol; plan = default_plan())
     try
         # x₀ = test_point(plan.complex_plane, plan.radius)
