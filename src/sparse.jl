@@ -4,9 +4,9 @@ function solve_sparse(eq, x, basis; plan = default_plan(), AX = nothing)
     abstol = plan.abstol
 
     if AX == nothing
-        A, X, V = init_basis_matrix(eq, x, basis; plan)
+        A, _, V = init_basis_matrix(eq, x, basis; plan)
     else
-        A, X, V = AX
+        A, _, V = AX
     end
 
     # find a linearly independent subset of the basis
