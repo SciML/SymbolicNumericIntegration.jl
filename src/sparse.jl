@@ -4,9 +4,9 @@ function solve_sparse(eq, x, basis; plan = default_plan(), AX = nothing)
     abstol = plan.abstol
 
     if AX == nothing
-        A, X, V = init_basis_matrix(eq, x, basis; plan)
+        A, _, V = init_basis_matrix(eq, x, basis; plan)
     else
-        A, X, V = AX
+        A, _, V = AX
     end
 
     # find a linearly independent subset of the basis
@@ -33,16 +33,6 @@ function solve_sparse(eq, x, basis; plan = default_plan(), AX = nothing)
     end
 
     return y₁, ε₁
-
-    # moving toward the poles
-    modify_basis_matrix!(A, X, eq, x, basis)
-    y₄, ε₄ = sparse_fit(A, V, basis; plan)
-
-    if ε₄ < abstol || ε₄ < ε₁
-        return y₄, ε₄
-    else
-        return y₁, ε₁
-    end
 end
 
 function prune_basis(eq, x, basis; plan = default_plan())
@@ -99,26 +89,6 @@ function init_basis_matrix(eq, x, basis; plan = default_plan(), nv = 1)
     end
 
     return A[1:n, :], X[1:n], A[(n + 1):end, :]
-end
-
-function modify_basis_matrix!(A, X, eq, x, basis)
-    n, m = size(A)
-    eq_fun = fun!(eq, x)
-    Δeq_fun = deriv_fun!(eq, x)
-    Δbasis_fun = deriv_fun!.(basis, x)
-
-    for k in 1:n
-        # One Newton iteration toward the poles
-        # note the + sign instead of the usual - in Newton-Raphson's method. This is
-        # because we are moving toward the poles and not zeros.
-
-        X[k] += eq_fun(X[k]) / Δeq_fun(X[k])
-        b₀ = eq_fun(X[k])
-        for j in 1:m
-            A[k, j] = Δbasis_fun[j](X[k]) / b₀
-        end
-    end
-    return
 end
 
 function sparse_coefficients(A, b, plan)
