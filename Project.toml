@@ -4,18 +4,23 @@ authors = ["Shahriar Iravanian <siravan@svtsim.com>"]
 version = "1.12.2"
 
 [deps]
-DataDrivenDiffEq = "2445eb08-9709-466a-b3fc-47e12bd697a2"
-DataDrivenSparse = "5b588203-7d8b-4fab-a537-c31a7f73f46b"
 DataStructures = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
-StatsAPI = "82ae8749-77ed-4fe6-ae5f-f523153014b0"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 SymbolicLimits = "19f23fe9-fdab-4a78-91af-e7b7767979c3"
 SymbolicUtils = "d1185830-fcd6-423d-90d6-eec64667417b"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 TermInterface = "8ea1fca8-c5ef-4a55-8b96-4e9afe9c9a3c"
+
+[weakdeps]
+DataDrivenDiffEq = "2445eb08-9709-466a-b3fc-47e12bd697a2"
+DataDrivenSparse = "5b588203-7d8b-4fab-a537-c31a7f73f46b"
+StatsAPI = "82ae8749-77ed-4fe6-ae5f-f523153014b0"
+
+[extensions]
+SymbolicNumericIntegrationDataDrivenSparseExt = ["DataDrivenSparse", "DataDrivenDiffEq", "StatsAPI"]
 
 [compat]
 DataDrivenDiffEq = "1.15"

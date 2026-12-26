@@ -121,28 +121,103 @@ function modify_basis_matrix!(A, X, eq, x, basis)
     return
 end
 
-function sparse_coefficients(A, b, plan)
-    solver = SparseLinearSolver(
-        plan.opt,
-        options = DataDrivenCommonOptions(
-            verbose = false,
-            maxiters = 1000
+function _stlsq_solve(
+        M::AbstractMatrix{T},
+        y::AbstractVector{T},
+        thresholds::AbstractVector{<:Real};
+        abstol = sqrt(eps(float(T))),
+        reltol = sqrt(eps(float(T))),
+        maxiters::Int = 1000
+    ) where {T <: Real}
+    TF = float(T)
+    M_f = M isa AbstractMatrix{TF} ? M : Matrix{TF}(M)
+    y_f = y isa AbstractVector{TF} ? y : Vector{TF}(y)
+    n_obs, n_feat = size(M_f)
+    sorted_thresholds = issorted(thresholds) ? thresholds : sort(thresholds)
+    λ_min = TF(first(sorted_thresholds))
+    abstol_f = TF(abstol)
+    reltol_f = TF(reltol)
+
+    q = Vector{TF}(M_f \ y_f)
+    q_prev = zeros(TF, n_feat)
+    active = BitVector(abs(qi) > λ_min for qi in q)
+    best_q = zeros(TF, n_feat)
+    best_bic = TF(Inf)
+    res = Vector{TF}(undef, n_obs)
+    log_nobs = log(TF(n_obs))
+
+    for (j, λ_raw) in enumerate(sorted_thresholds)
+        λ = TF(λ_raw)
+        for _ in 1:maxiters
+            copyto!(q_prev, q)
+            if any(active)
+                @views q[active] .= M_f[:, active] \ y_f
+            end
+
+            dof = 0
+            @inbounds for i in eachindex(q)
+                if abs(q[i]) > λ
+                    active[i] = true
+                    dof += 1
+                else
+                    active[i] = false
+                    q[i] = zero(TF)
+                end
+            end
+
+            mul!(res, M_f, q)
+            rss_val = zero(TF)
+            @inbounds for i in eachindex(res)
+                d = res[i] - y_f[i]
+                rss_val += d * d
+            end
+            cur_bic = TF(n_obs) * log(rss_val / TF(n_obs)) + TF(dof) * log_nobs
+            if cur_bic <= best_bic || j == 1
+                copyto!(best_q, q)
+                best_bic = cur_bic
+            end
+
+            dof == 0 && break
+            Δsq = zero(TF)
+            nrmsq = zero(TF)
+            @inbounds for i in eachindex(q)
+                diff = q[i] - q_prev[i]
+                Δsq += diff * diff
+                nrmsq += q[i] * q[i]
+            end
+            Δ = sqrt(Δsq)
+            (Δ < abstol_f || Δ / sqrt(nrmsq) < reltol_f) && break
+        end
+    end
+
+    return best_q
+end
+
+function _solve_sparse_linear(opt::DefaultSTLSQ, M::AbstractMatrix, y::AbstractVector)
+    return _stlsq_solve(M, y, opt.thresholds)
+end
+
+function _solve_sparse_linear(opt, M::AbstractMatrix, y::AbstractVector)
+    throw(
+        ArgumentError(
+            lazy"Unsupported sparse optimizer of type $(typeof(opt)). Load `DataDrivenSparse` to use DataDrivenSparse optimizers, or omit `opt` to use the built-in STLSQ solver."
         )
     )
+end
 
+function sparse_coefficients(A, b, plan)
     if eltype(A) <: Real
-        res, _... = solver(A', b)
-        return vec(coef(first(res)))
+        return _solve_sparse_linear(plan.opt, A, vec(b))
     end
 
     # DataDrivenSparse's public STLSQ solver operates on real-valued threshold
     # comparisons. Realifying the regression preserves the complex linear system
     # without extending its private active-set implementation.
+    RT = real(eltype(A))
     real_system = [real(A) -imag(A); imag(A) real(A)]
     n = size(A, 1)
-    targets = permutedims(vcat(ones(n), zeros(n)))
-    res, _... = solver(real_system', targets)
-    q = vec(coef(first(res)))
+    targets = vcat(ones(RT, n), zeros(RT, n))
+    q = _solve_sparse_linear(plan.opt, real_system, targets)
     m = size(A, 2)
     return complex.(q[1:m], q[(m + 1):(2m)])
 end
