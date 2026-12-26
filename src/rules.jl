@@ -392,17 +392,6 @@ inverse(eq) = Prewalk(PassThrough(Chain(inv_rules)))(Ω(value(eq)))
 
 @syms ω
 
-is_sym(x) = first(ops(x)) isa Sym
-
-h_rules = [
-    @rule +(~~xs) => ω + sum(~~xs)
-    @rule *(~~xs) => ω + sum(~~xs)
-    @rule ~x / ~y => ω + ~x + ~y
-    @rule ^(~x, ~y) => ω + ~x + ~y
-    @rule (~f)(~x) => ω + ~x
-    @rule ~x::is_sym => ω
-]
-
 # complexity returns a measure of the complexity of an equation
 # it is roughly similar ro kolmogorov complexity
 function complexity(eq)
