@@ -44,7 +44,10 @@ julia> integrate(x * sin(a * x), (x, 0, 1); symbolic = true, detailed = false)
   - `complex_plane` (default: `true`): Sample verification points in the complex
     plane. Set to `false` to sample on the real axis.
   - `radius` (default: `5.0`): Radius of the verification-point disk.
-  - `opt` (default: `STLSQ(exp.(-10:1:0))`): the sparse regression optimizer (from DataDrivenSparse)
+  - `opt` (default: built-in sequentially thresholded least squares with thresholds
+    `exp.(-10:1:0)`): sparse regression optimizer. Optimizers from
+    `DataDrivenSparse` (such as `STLSQ`, `SR3`, `ADMM`) are supported when
+    `DataDrivenSparse` is loaded.
   - `homotopy` (default: `true`): *deprecated*, will be removed in a future version
   - `use_optim` (default: `false`): *deprecated*, will be removed in a future version
   - `detailed` (default: `true`): Return `(solved, unsolved, err)`. When `false`,
@@ -67,7 +70,7 @@ function integrate(
         num_trials = 10,
         radius = 5.0,
         show_basis = false,
-        opt = STLSQ(exp.(-10:1:0)),
+        opt = default_opt(),
         bypass = false,
         symbolic = false,
         max_basis = 100,
@@ -295,17 +298,18 @@ end
 #
 # note: this function will be replaced with solver(prob::Problem) in symbolic.jl
 # in a future version
-function integrate_term(eq, x; kwargs...)
-    args = Dict(kwargs)
-    plan, num_steps,
-        num_trials,
-        show_basis,
-        symbolic,
-        verbose,
-        max_basis = args[:plan],
-        args[:num_steps], args[:num_trials], args[:show_basis],
-        args[:symbolic], args[:verbose], args[:max_basis]
-
+function integrate_term(
+        eq,
+        x;
+        plan = default_plan(),
+        num_steps = 2,
+        num_trials = 10,
+        show_basis = false,
+        symbolic = false,
+        verbose = false,
+        max_basis = 100,
+        use_optim = false
+    )
     abstol = plan.abstol
 
     if is_number(eq)

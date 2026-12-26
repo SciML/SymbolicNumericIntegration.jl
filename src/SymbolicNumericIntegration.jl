@@ -1,15 +1,12 @@
 module SymbolicNumericIntegration
 
-using DataDrivenDiffEq: DataDrivenCommonOptions
-using DataDrivenSparse: STLSQ, SparseLinearSolver
 using DataStructures: Queue
-using LinearAlgebra: diag, qr
+using LinearAlgebra: diag, mul!, qr
 using SpecialFunctions: cosint, erfi, expint, sinint
-using StatsAPI: coef
 using Statistics: mean, std
 using SymbolicLimits: limit
 using SymbolicUtils: @acrule, @rule, @syms, BasicSymbolic, arguments, expand, issym, operation,
-    simplify, substitute
+    simplify, substitute, unwrap_const
 using SymbolicUtils.Code: toexpr
 using SymbolicUtils.Rewriters: Chain, Fixpoint, PassThrough, Prewalk
 import Symbolics
@@ -19,20 +16,37 @@ import Symbolics: derivative
 using TermInterface: iscall
 
 """
+    DefaultSTLSQ
+
+Internal default sequentially thresholded least squares optimizer so core
+package loads do not eagerly depend on `DataDrivenSparse` and its transitive
+dependency stack.
+"""
+struct DefaultSTLSQ{T <: AbstractVector{Float64}}
+    thresholds::T
+end
+
+const DEFAULT_STLSQ_THRESHOLDS = exp.(-10:1:0)
+default_opt() = DefaultSTLSQ(DEFAULT_STLSQ_THRESHOLDS)
+
+"""
     NumericalPlan
 
 Internal configuration for the numerical verification stage of symbolic-numeric
 integration. This type and its fields are implementation details, not an extension
 interface or part of the public API.
 """
-struct NumericalPlan
+struct NumericalPlan{O}
     abstol::Float64
     radius::Float64
     complex_plane::Bool
-    opt
+    opt::O
+    function NumericalPlan(abstol::Real, radius::Real, complex_plane::Bool, opt::O) where {O}
+        return new{O}(Float64(abstol), Float64(radius), complex_plane, opt)
+    end
 end
 
-default_plan() = NumericalPlan(1.0e-6, 5.0, true, STLSQ(exp.(-10:1:0)))
+default_plan() = NumericalPlan(1.0e-6, 5.0, true, default_opt())
 
 include("utils.jl")
 include("tree.jl")
@@ -58,10 +72,10 @@ include("symbolic.jl")
 using PrecompileTools: @compile_workload, @setup_workload
 
 @setup_workload begin
+    @variables x
     @compile_workload begin
-        @variables x
+        integrate(x, x; symbolic = false, num_steps = 1, num_trials = 1, detailed = false)
         integrate(x, x; symbolic = true, detailed = false)
-        integrate(exp(-x), (x, 0, Inf); symbolic = true, detailed = false)
     end
 end
 
