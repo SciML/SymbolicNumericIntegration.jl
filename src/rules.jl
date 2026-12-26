@@ -63,7 +63,7 @@ extract_power(eq) = extract_power(ops(eq)...)
 is_var(eq) = isequal(eq, var(eq))
 
 function poly_deg(eq)
-    y = value(eq)
+    y = unwrap_const(value(eq))
     if is_number(y)
         return 0
     elseif is_var(y)
@@ -88,7 +88,7 @@ function poly_deg(eq)
             end
             return d
         elseif op === (^) && length(a) == 2
-            k = a[2]
+            k = unwrap_const(a[2])
             if is_pos_int(k)
                 db = poly_deg(a[1])
                 return isnan(db) ? NaN : Int(k) * db
@@ -99,13 +99,6 @@ function poly_deg(eq)
             return NaN
         end
     else
-        try
-            v = value(Num(y))
-            if is_number(v)
-                return 0
-            end
-        catch
-        end
         return NaN
     end
 end
@@ -116,7 +109,7 @@ end
 is_linear_poly(eq) = poly_deg(eq) == 1
 
 function kernel(eq)
-    y = value(eq)
+    y = unwrap_const(value(eq))
     if !iscall(y)
         return is_var(y) ? y : 1
     end
@@ -127,7 +120,7 @@ function kernel(eq)
     elseif op === (*)
         return prod(kernel, a)
     elseif op === (^) && length(a) == 2
-        base, exp_arg = a[1], a[2]
+        base, exp_arg = a[1], unwrap_const(a[2])
         if is_linear_poly(base) && is_pos_int(exp_arg)
             return y
         elseif iscall(base) && length(arguments(base)) == 1 && is_pos_int(exp_arg)
@@ -261,9 +254,12 @@ function _simplify_trigs_node(y)
         elseif iscall(arg)
             aop = operation(arg)
             aa = arguments(arg)
-            if aop === (*) && length(aa) == 2 && is_int_gt_one(aa[1])
-                rew = _trig_angle_multiple(op, aa[1], aa[2])
-                rew !== nothing && return rew
+            if aop === (*) && length(aa) == 2
+                n = unwrap_const(aa[1])
+                if is_int_gt_one(n)
+                    rew = _trig_angle_multiple(op, n, aa[2])
+                    rew !== nothing && return rew
+                end
             elseif aop === (+) && length(aa) == 2
                 rew = _trig_angle_add(op, aa[1], aa[2])
                 rew !== nothing && return rew
@@ -272,16 +268,19 @@ function _simplify_trigs_node(y)
                 rew !== nothing && return rew
             end
         end
-    elseif op === (/) && length(a) == 2 && is_number(a[1]) && a[1] == 1 && iscall(a[2])
-        den = a[2]
-        dop = operation(den)
-        da = arguments(den)
-        if length(da) == 1
-            rop = _trig_reciprocal(dop)
-            rop !== nothing && return rop(da[1])
-        elseif dop === (^) && length(da) == 2 && iscall(da[1]) && length(arguments(da[1])) == 1
-            rop = _trig_reciprocal(operation(da[1]))
-            rop !== nothing && return rop(arguments(da[1])[1])^da[2]
+    elseif op === (/) && length(a) == 2 && iscall(a[2])
+        num = unwrap_const(a[1])
+        if is_number(num) && num == 1
+            den = a[2]
+            dop = operation(den)
+            da = arguments(den)
+            if length(da) == 1
+                rop = _trig_reciprocal(dop)
+                rop !== nothing && return rop(da[1])
+            elseif dop === (^) && length(da) == 2 && iscall(da[1]) && length(arguments(da[1])) == 1
+                rop = _trig_reciprocal(operation(da[1]))
+                rop !== nothing && return rop(arguments(da[1])[1])^da[2]
+            end
         end
     elseif op === (*)
         exp_sum = nothing
@@ -382,7 +381,7 @@ function decompose_rational(eq)
 end
 
 function factor_rational(eq)
-    y = value(eq)
+    y = unwrap_const(value(eq))
     if !iscall(y)
         return y
     end
@@ -392,12 +391,17 @@ function factor_rational(eq)
         return sum(factor_rational, a)
     elseif op === (*)
         return prod(factor_rational, a)
-    elseif op === (^) && length(a) == 2 && is_poly(a[1]) && is_neg_int(a[2])
-        return expand(decompose_rational(a[1])^(-a[2]))
+    elseif op === (^) && length(a) == 2 && is_poly(a[1])
+        k = unwrap_const(a[2])
+        if is_neg_int(k)
+            return expand(decompose_rational(a[1])^(-k))
+        end
+        return y
     elseif op === (/) && length(a) == 2
         num, den = a[1], a[2]
         if iscall(den) && operation(den) === (^) && length(arguments(den)) == 2
-            base, k = arguments(den)
+            base = arguments(den)[1]
+            k = unwrap_const(arguments(den)[2])
             if is_poly(base) && is_pos_int(k)
                 return expand(num * decompose_rational(base)^k)
             end
@@ -418,14 +422,14 @@ end
 ###############################################################################
 
 function inverse(eq)
-    y = value(eq)
+    y = unwrap_const(value(eq))
     if iscall(y)
         op = operation(y)
         a = arguments(y)
         if op === (/) && length(a) == 2
-            return isequal(a[1], 1) ? a[2] : inverse(a[1]) * a[2]
+            return isequal(unwrap_const(a[1]), 1) ? a[2] : inverse(a[1]) * a[2]
         elseif op === (^) && length(a) == 2
-            return isequal(a[2], -1) ? a[1] : inverse(a[1])^a[2]
+            return isequal(unwrap_const(a[2]), -1) ? a[1] : inverse(a[1])^a[2]
         end
     end
     return 1 / y

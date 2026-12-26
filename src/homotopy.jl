@@ -118,7 +118,8 @@ end
 ########################## Main Integration Rules ##################################
 
 function _is_one_lit(x)
-    return is_number(x) && x == 1
+    v = unwrap_const(x)
+    return is_number(v) && v == 1
 end
 
 function apply_partial_int_rules(eq, x)
@@ -233,10 +234,11 @@ function apply_partial_int_rules(eq, x)
                     elseif dop === sqrt
                         return (sum(sqrt_rule(u, x, -0.5); init = one(u)), u)
                     end
-                elseif dop === (^) && length(da) == 2 && is_univar_poly(da[1]) &&
-                        is_pos_int(da[2])
-                    u, k = da[1], da[2]
-                    return (sum(pow_minus_rule(u, x, -k); init = one(u)), u)
+                elseif dop === (^) && length(da) == 2 && is_univar_poly(da[1])
+                    u, k = da[1], unwrap_const(da[2])
+                    if is_pos_int(k)
+                        return (sum(pow_minus_rule(u, x, -k); init = one(u)), u)
+                    end
                 end
             end
             if is_univar_poly(d)
@@ -244,7 +246,7 @@ function apply_partial_int_rules(eq, x)
             end
             return (log(d), d)
         elseif op === (^)
-            base, k = a[1], a[2]
+            base, k = a[1], unwrap_const(a[2])
             if iscall(base) && operation(base) === exp && length(arguments(base)) == 1 &&
                     is_neg(k)
                 u = arguments(base)[1]

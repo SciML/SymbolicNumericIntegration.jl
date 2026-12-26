@@ -229,6 +229,12 @@ struct Problem{P <: NumericalPlan}
     plan::P                 # the numerical plan, containing various parameters
 end
 
+function Problem(
+        eq::Expression, x::Expression, coef::Expression, ker::AbstractVector, plan::P
+    ) where {P <: NumericalPlan}
+    return Problem{P}(eq, x, coef, convert(Vector{Expression}, ker), plan)
+end
+
 # Constructor to create a Problem for integrand eq
 function Problem(eq, x; plan = default_plan())
     eq = expand(eq)
@@ -410,6 +416,12 @@ struct NumericIntegrator{M1 <: AbstractMatrix, V <: AbstractVector, M2 <: Abstra
     X::V                        # vector of test points
     V::M2                       # verification dataset
     basis::Vector{Expression}   # expand basis
+end
+
+function NumericIntegrator(
+        A::M1, X::V, Vmat::M2, basis::AbstractVector
+    ) where {M1 <: AbstractMatrix, V <: AbstractVector, M2 <: AbstractMatrix}
+    return NumericIntegrator{M1, V, M2}(A, X, Vmat, convert(Vector{Expression}, basis))
 end
 
 # Constructor to create a NumericIntegrator algorithm from prob

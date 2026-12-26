@@ -6,7 +6,7 @@ using SpecialFunctions: cosint, erfi, expint, sinint
 using Statistics: mean, std
 using SymbolicLimits: limit
 using SymbolicUtils: @acrule, @rule, @syms, BasicSymbolic, arguments, expand, issym, operation,
-    simplify, substitute
+    simplify, substitute, unwrap_const
 using SymbolicUtils.Code: toexpr
 using SymbolicUtils.Rewriters: Chain, Fixpoint, PassThrough, Prewalk
 import Symbolics
@@ -72,10 +72,10 @@ include("symbolic.jl")
 using PrecompileTools: @compile_workload, @setup_workload
 
 @setup_workload begin
+    @variables x
     @compile_workload begin
-        @variables x
+        integrate(x, x; symbolic = false, num_steps = 1, num_trials = 1, detailed = false)
         integrate(x, x; symbolic = true, detailed = false)
-        integrate(exp(-x), (x, 0, Inf); symbolic = true, detailed = false)
     end
 end
 
