@@ -298,17 +298,18 @@ end
 #
 # note: this function will be replaced with solver(prob::Problem) in symbolic.jl
 # in a future version
-function integrate_term(eq, x; kwargs...)
-    args = Dict(kwargs)
-    plan, num_steps,
-        num_trials,
-        show_basis,
-        symbolic,
-        verbose,
-        max_basis = args[:plan],
-        args[:num_steps], args[:num_trials], args[:show_basis],
-        args[:symbolic], args[:verbose], args[:max_basis]
-
+function integrate_term(
+        eq,
+        x;
+        plan = default_plan(),
+        num_steps = 2,
+        num_trials = 10,
+        show_basis = false,
+        symbolic = false,
+        verbose = false,
+        max_basis = 100,
+        use_optim = false
+    )
     abstol = plan.abstol
 
     if is_number(eq)

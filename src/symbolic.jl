@@ -124,7 +124,7 @@ end
 # note that the values are real by wrapped in a complex wrapper
 # to prevent functions like sqrt and log from throwing errors
 function subs_symbols(eq, x; include_x = false, radius = 5.0, as_complex = true)
-    S = Dict()
+    S = Dict{Any, Any}()
     for v in get_variables(value(eq))
         if !isequal(v, x)
             S[v] = as_complex ? Complex(randn()) : randn()
@@ -221,12 +221,12 @@ end
 Expression = Union{Num, BasicSymbolic, Number}
 
 # The pre-processed integral problem
-struct Problem
+struct Problem{P <: NumericalPlan}
     eq::Expression          # integrand
     x::Expression           # independent variable
     coef::Expression        # coefficient of the integrand
-    ker::Array{Expression}  # the pruned list of the basis expressions (kernel)
-    plan::NumericalPlan     # the numerical plan, containing various parameters
+    ker::Vector{Expression} # the pruned list of the basis expressions (kernel)
+    plan::P                 # the numerical plan, containing various parameters
 end
 
 # Constructor to create a Problem for integrand eq
@@ -325,15 +325,18 @@ abstract type IntegrationAlgorithm end
 struct SymbolicIntegrator <: IntegrationAlgorithm
     eqs::Vector{Equation}        # list of equations of the form Σ θ[i]*frag[i] ~ 0
     vars::Vector{Expression}     # list of dummy variables (θ[1], θ[2], ...)
-    frags::Dict                  # Dict of fragments of form frag => expression in θs
+    frags::Dict{Any, Any}        # Dict of fragments of form frag => expression in θs
 end
 
-@variables θ[1:30]
+const θ = let
+    @variables _θ[1:30]
+    scalarize(_θ)
+end
 
 # Constructor creating a SymbolicIntegrator algorithm
 # from an integration Problem
 function SymbolicIntegrator(prob::Problem)
-    frags = Dict()
+    frags = Dict{Any, Any}()
     x = prob.x
 
     for term in terms(prob.eq)
@@ -379,7 +382,7 @@ end
 # The output is another SymbolicIntegrator or nothing if unsuccessful.
 function make_square(prob::Problem, alg::SymbolicIntegrator)
     n = length(alg.vars)
-    eqs = []
+    eqs = Equation[]
     S = subs_symbols(prob)
 
     for i in 1:n
@@ -402,10 +405,10 @@ function make_square(prob::Problem, alg::SymbolicIntegrator)
     )
 end
 
-struct NumericIntegrator
-    A::AbstractMatrix           # training dataset as a normalized linear system
-    X::AbstractVector           # vector of test points
-    V::AbstractMatrix           # verification dataset
+struct NumericIntegrator{M1 <: AbstractMatrix, V <: AbstractVector, M2 <: AbstractMatrix}
+    A::M1                       # training dataset as a normalized linear system
+    X::V                        # vector of test points
+    V::M2                       # verification dataset
     basis::Vector{Expression}   # expand basis
 end
 
@@ -416,7 +419,7 @@ function NumericIntegrator(prob::Problem; nv = 1)
     eq, x, ker, plan = value(prob.eq), prob.x, prob.ker, prob.plan
     params = sym_consts(eq, x)
 
-    basis = []
+    basis = Any[]
     for p in [[1]; params]
         for y in ker
             push!(basis, y * p)
@@ -453,10 +456,10 @@ function solver(prob::Problem, alg::NumericIntegrator)
     return sol
 end
 
-struct LinearSystem
+struct LinearSystem{M <: AbstractMatrix, V <: AbstractVector}
     # linear system is Ax = b
-    A::AbstractMatrix
-    b::AbstractVector
+    A::M
+    b::V
 end
 
 function linearize(alg::SymbolicIntegrator)

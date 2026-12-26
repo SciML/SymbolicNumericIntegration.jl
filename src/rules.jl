@@ -62,71 +62,52 @@ extract_power(eq) = extract_power(ops(eq)...)
 
 is_var(eq) = isequal(eq, var(eq))
 
-@syms Ω(x)
-
-# Helper to compute max of applying Ω to a list of expressions
-apply_max_omega(xs) = length(xs) == 1 ? Ω(xs[1]) : max(Ω(xs[1]), apply_max_omega(xs[2:end]))
-# Helper to compute sum of applying Ω to a list of expressions
-apply_sum_omega(xs) = length(xs) == 1 ? Ω(xs[1]) : Ω(xs[1]) + apply_sum_omega(xs[2:end])
-
-# rules to calculate the degree of a polynomial expression or NaN if not a poly
-p_rules = [
-    @rule Ω(+(~~xs)) => apply_max_omega(~~xs)
-    @rule Ω(*(~~xs)) => apply_sum_omega(~~xs)
-    @rule Ω(^(~x, ~k::is_proper)) => is_pos_int(~k) ? ~k * Ω(~x) : NaN
-    @rule Ω(~x::is_number) => 0
-    @rule Ω(~x::is_var) => 1
-    @rule Ω(~x) => NaN
-]
-
 function poly_deg(eq)
-    ω = Prewalk(Chain(p_rules))(Ω(value(eq)))
-    result = substitute(ω, Dict())
-    # Evaluate numeric expressions like max(0, 1) -> 1
-    result = eval_numeric(result)
-    # Convert symbolic numbers to Julia numbers
-    # This is needed because SymbolicUtils v4+ wraps literal numbers in symbolic containers
-    try
-        return value(Num(result))
-    catch
-        return result  # Return as-is if conversion fails
-    end
-end
-
-# Helper function to evaluate purely numeric symbolic expressions
-function eval_numeric(expr)
-    # First try to extract as Julia number
-    if expr isa Number
-        return expr
-    end
-
-    if !iscall(expr)
-        # Not a call - might be a symbolic literal number or symbol
-        # Try to extract value
-        try
-            return value(Num(expr))
-        catch
-            return expr
+    y = value(eq)
+    if is_number(y)
+        return 0
+    elseif is_var(y)
+        return 1
+    elseif iscall(y)
+        op = operation(y)
+        a = arguments(y)
+        if op === (+)
+            d = 0
+            for t in a
+                dt = poly_deg(t)
+                isnan(dt) && return NaN
+                d = max(d, dt)
+            end
+            return d
+        elseif op === (*)
+            d = 0
+            for t in a
+                dt = poly_deg(t)
+                isnan(dt) && return NaN
+                d += dt
+            end
+            return d
+        elseif op === (^) && length(a) == 2
+            k = a[2]
+            if is_pos_int(k)
+                db = poly_deg(a[1])
+                return isnan(db) ? NaN : Int(k) * db
+            else
+                return NaN
+            end
+        else
+            return NaN
         end
-    end
-
-    op = operation(expr)
-    args = arguments(expr)
-
-    # Recursively evaluate arguments
-    evaluated_args = [eval_numeric(a) for a in args]
-
-    # Check if all arguments are Julia numbers now
-    if all(a -> a isa Number, evaluated_args)
-        # Evaluate the operation
+    else
         try
-            return op(evaluated_args...)
+            v = value(Num(y))
+            if is_number(v)
+                return 0
+            end
         catch
-            return expr
         end
+        return NaN
     end
-
-    return expr
 end
 
 is_poly(eq) = let deg = poly_deg(eq)
@@ -134,36 +115,44 @@ is_poly(eq) = let deg = poly_deg(eq)
 end
 is_linear_poly(eq) = poly_deg(eq) == 1
 
-# Helper to distribute Ω over a list with sum
-apply_sum_omega_kernel(xs) = length(xs) == 1 ? Ω(xs[1]) : Ω(xs[1]) + apply_sum_omega_kernel(xs[2:end])
-# Helper to distribute Ω over a list with product
-apply_prod_omega_kernel(xs) = length(xs) == 1 ? Ω(xs[1]) : Ω(xs[1]) * apply_prod_omega_kernel(xs[2:end])
-
-# rules to extract the kernel (the holomorphic portion) of an expression
-s_rules = [
-    @rule Ω(+(~~xs)) => apply_sum_omega_kernel(~~xs)
-    @rule Ω(*(~~xs)) => apply_prod_omega_kernel(~~xs)
-    # @rule Ω(~x / ~y) => Ω(~x) * Ω(^(~y, -1))
-    @rule Ω(^(~x::is_linear_poly, ~k::is_pos_int)) => ^(~x, ~k)
-    @rule Ω(~x::is_var) => ~x
-    @rule Ω(~x::is_linear_poly) => ~x
-    @rule Ω(sin(~x::is_linear_poly)) => sin(~x)
-    @rule Ω(cos(~x::is_linear_poly)) => cos(~x)
-    @rule Ω(exp(~x + ~y)) => exp(~x) * exp(~y)
-    @rule Ω(sinh(~x::is_linear_poly)) => sinh(~x)
-    @rule Ω(cosh(~x::is_linear_poly)) => cosh(~x)
-    @rule Ω(exp(~x::is_linear_poly)) => exp(~x)
-    @rule Ω(^(sin(~x::is_linear_poly), ~k::is_pos_int)) => ^(sin(~x), ~k)
-    @rule Ω(^(cos(~x::is_linear_poly), ~k::is_pos_int)) => ^(cos(~x), ~k)
-    @rule Ω(^(sinh(~x::is_linear_poly), ~k::is_pos_int)) => ^(sinh(~x), ~k)
-    @rule Ω(^(cosh(~x::is_linear_poly), ~k::is_pos_int)) => ^(cosh(~x), ~k)
-    @rule Ω(^(exp(~x::is_linear_poly), ~k::is_pos_int)) => ^(exp(~x), ~k)
-    @rule Ω(^(~x, ~k)) => 1
-    @rule Ω((~f)(~x)) => 1
-    @rule Ω(~x) => 1
-]
-
-kernel(eq) = Prewalk(Chain(s_rules))(Ω(value(eq)))
+function kernel(eq)
+    y = value(eq)
+    if !iscall(y)
+        return is_var(y) ? y : 1
+    end
+    op = operation(y)
+    a = arguments(y)
+    if op === (+)
+        return sum(kernel, a)
+    elseif op === (*)
+        return prod(kernel, a)
+    elseif op === (^) && length(a) == 2
+        base, exp_arg = a[1], a[2]
+        if is_linear_poly(base) && is_pos_int(exp_arg)
+            return y
+        elseif iscall(base) && length(arguments(base)) == 1 && is_pos_int(exp_arg)
+            bop = operation(base)
+            barg = arguments(base)[1]
+            if (bop === sin || bop === cos || bop === sinh || bop === cosh || bop === exp) &&
+                    is_linear_poly(barg)
+                return y
+            end
+        end
+        return 1
+    elseif length(a) == 1
+        arg = a[1]
+        if op === exp && iscall(arg) && operation(arg) === (+) && length(arguments(arg)) == 2
+            u, v = arguments(arg)
+            return exp(u) * exp(v)
+        elseif (op === sin || op === cos || op === sinh || op === cosh || op === exp) &&
+                is_linear_poly(arg)
+            return y
+        end
+        return 1
+    else
+        return is_linear_poly(y) ? y : 1
+    end
+end
 
 function term_coefficient(::Mul, eq, x)
     return prod(t for t in arguments(eq) if !isdependent(t, x); init = 1)
@@ -176,112 +165,161 @@ equivalent(eq, x) = eq / term_coefficient(eq, x)
 
 ########################## Transformation Rules ###############################
 
-trigs_rules = [
-    @rule tan(~x) => sin(~x) / cos(~x)
-    @rule sec(~x) => one(~x) / cos(~x)
-    @rule csc(~x) => one(~x) / sin(~x)
-    @rule cot(~x) => cos(~x) / sin(~x)
-    @rule sin(
-        ~n::is_int_gt_one *
-            ~x
-    ) => sin((~n - 1) * ~x) * cos(~x) +
-        cos((~n - 1) * ~x) * sin(~x)
-    @rule cos(
-        ~n::is_int_gt_one *
-            ~x
-    ) => cos((~n - 1) * ~x) * cos(~x) -
-        sin((~n - 1) * ~x) * sin(~x)
-    @rule tan(
-        ~n::is_int_gt_one *
-            ~x
-    ) => (tan((~n - 1) * ~x) + tan(~x)) /
-        (1 - tan((~n - 1) * ~x) * tan(~x))
-    @rule csc(
-        ~n::is_int_gt_one *
-            ~x
-    ) => sec((~n - 1) * ~x) * sec(~x) *
-        csc((~n - 1) * ~x) * csc(~x) /
-        (
-        sec((~n - 1) * ~x) * csc(~x) +
-            csc((~n - 1) * ~x) * sec(~x)
-    )
-    @rule sec(
-        ~n::is_int_gt_one *
-            ~x
-    ) => sec((~n - 1) * ~x) * sec(~x) *
-        csc((~n - 1) * ~x) * csc(~x) /
-        (
-        csc((~n - 1) * ~x) * csc(~x) -
-            sec((~n - 1) * ~x) * sec(~x)
-    )
-    @rule cot(
-        ~n::is_int_gt_one *
-            ~x
-    ) => (cot((~n - 1) * ~x) * cot(~x) - 1) /
-        (cot((~n - 1) * ~x) + cot(~x))
-    @rule 1 / sin(~x) => csc(~x)
-    @rule 1 / cos(~x) => sec(~x)
-    @rule 1 / tan(~x) => cot(~x)
-    @rule 1 / csc(~x) => sin(~x)
-    @rule 1 / sec(~x) => cos(~x)
-    @rule 1 / cot(~x) => tan(~x)
-    @rule 1 / ^(sin(~x), ~k) => ^(csc(~x), ~k)
-    @rule 1 / ^(cos(~x), ~k) => ^(sec(~x), ~k)
-    @rule 1 / ^(tan(~x), ~k) => ^(cot(~x), ~k)
-    @rule 1 / ^(csc(~x), ~k) => ^(sin(~x), ~k)
-    @rule 1 / ^(sec(~x), ~k) => ^(cos(~x), ~k)
-    @rule 1 / ^(cot(~x), ~k) => ^(tan(~x), ~k)
-    @rule sin(~x + ~y) => sin(~x) * cos(~y) + cos(~x) * sin(~y)
-    @rule cos(~x + ~y) => cos(~x) * cos(~y) - sin(~x) * sin(~y)
-    @rule tan(~x + ~y) => (tan(~x) + tan(~y)) / (1 - tan(~x) * tan(~y))
-    @rule csc(
-        ~x +
-            ~y
-    ) => sec(~x) * sec(~y) * csc(~x) * csc(~y) /
-        (sec(~x) * csc(~y) + csc(~x) * sec(~y))
-    @rule sec(
-        ~x +
-            ~y
-    ) => sec(~x) * sec(~y) * csc(~x) * csc(~y) /
-        (csc(~x) * csc(~y) - sec(~x) * sec(~y))
-    @rule cot(~x + ~y) => (cot(~x) * cot(~y) - 1) / (cot(~x) + cot(~y))
-    @rule sin(~x - ~y) => sin(~x) * cos(~y) - cos(~x) * sin(~y)
-    @rule cos(~x - ~y) => cos(~x) * cos(~y) + sin(~x) * sin(~y)
-    @rule tan(~x - ~y) => (tan(~x) - tan(~y)) / (1 + tan(~x) * tan(~y))
-    @rule csc(
-        ~x -
-            ~y
-    ) => sec(~x) * sec(~y) * csc(~x) * csc(~y) /
-        (sec(~x) * csc(~y) - csc(~x) * sec(~y))
-    @rule sec(
-        ~x -
-            ~y
-    ) => sec(~x) * sec(~y) * csc(~x) * csc(~y) /
-        (csc(~x) * csc(~y) + sec(~x) * sec(~y))
-    @rule cot(~x - ~y) => (cot(~x) * cot(~y) + 1) / (cot(~x) - cot(~y))
+function _trig_angle_multiple(op, n, u)
+    n1 = n - 1
+    if op === sin
+        return sin(n1 * u) * cos(u) + cos(n1 * u) * sin(u)
+    elseif op === cos
+        return cos(n1 * u) * cos(u) - sin(n1 * u) * sin(u)
+    elseif op === tan
+        return (tan(n1 * u) + tan(u)) / (1 - tan(n1 * u) * tan(u))
+    elseif op === csc
+        return sec(n1 * u) * sec(u) * csc(n1 * u) * csc(u) /
+            (sec(n1 * u) * csc(u) + csc(n1 * u) * sec(u))
+    elseif op === sec
+        return sec(n1 * u) * sec(u) * csc(n1 * u) * csc(u) /
+            (csc(n1 * u) * csc(u) - sec(n1 * u) * sec(u))
+    elseif op === cot
+        return (cot(n1 * u) * cot(u) - 1) / (cot(n1 * u) + cot(u))
+    end
+    return nothing
+end
 
-    # @rule sin(2*~x) => 2*sin(~x)*cos(~x)
-    # @rule cos(2*~x) => 2*cos(~x)^2 - 1
-    # @rule tan(2*~x) => 2*tan(~x) / (1 - tan(~x)^2)
-    # @rule cot(2*~x) => (cot(~x)^2 - 1) / (2*cot(~x))
-    # @rule sec(2*~x) => sec(~x)^2 / (2 - sec(~x)^2)
-    # @rule csc(2*~x) => sec(~x)*csc(~x) / 2
+function _trig_angle_add(op, u, v)
+    if op === sin
+        return sin(u) * cos(v) + cos(u) * sin(v)
+    elseif op === cos
+        return cos(u) * cos(v) - sin(u) * sin(v)
+    elseif op === tan
+        return (tan(u) + tan(v)) / (1 - tan(u) * tan(v))
+    elseif op === csc
+        return sec(u) * sec(v) * csc(u) * csc(v) /
+            (sec(u) * csc(v) + csc(u) * sec(v))
+    elseif op === sec
+        return sec(u) * sec(v) * csc(u) * csc(v) /
+            (csc(u) * csc(v) - sec(u) * sec(v))
+    elseif op === cot
+        return (cot(u) * cot(v) - 1) / (cot(u) + cot(v))
+    end
+    return nothing
+end
 
-    # @rule sin(3*~x) => 3*sin(~x) - 4*sin(~x)^3
-    # @rule cos(3*~x) => 4*cos(~x)^3 - 3*cos(~x)
-    # @rule tan(3*~x) => (3*tan(~x) - tan(~x)^3) / (1 - 3*tan(~x)^2)
-    # @rule cot(3*~x) => (3*cot(~x) - cot(~x)^3) / (1 - 3*cot(~x)^2)
-    # @rule sec(3*~x) => sec(~x)^3 / (4 - 3*sec(~x)^2)
-    # @rule csc(3*~x) => csc(~x)^3 / (3*csc(~x)^2 - 4)
+function _trig_angle_sub(op, u, v)
+    if op === sin
+        return sin(u) * cos(v) - cos(u) * sin(v)
+    elseif op === cos
+        return cos(u) * cos(v) + sin(u) * sin(v)
+    elseif op === tan
+        return (tan(u) - tan(v)) / (1 + tan(u) * tan(v))
+    elseif op === csc
+        return sec(u) * sec(v) * csc(u) * csc(v) /
+            (sec(u) * csc(v) - csc(u) * sec(v))
+    elseif op === sec
+        return sec(u) * sec(v) * csc(u) * csc(v) /
+            (csc(u) * csc(v) + sec(u) * sec(v))
+    elseif op === cot
+        return (cot(u) * cot(v) + 1) / (cot(u) - cot(v))
+    end
+    return nothing
+end
 
-    @rule tanh(~x) => sinh(~x) / cosh(~x)
-    @rule sech(~x) => one(~x) / cosh(~x)
-    @rule csch(~x) => one(~x) / sinh(~x)
-    @rule coth(~x) => cosh(~x) / sinh(~x)
-    @acrule exp(~x) * exp(~y) => exp(~x + ~y)
-]
+function _trig_reciprocal(op)
+    op === sin && return csc
+    op === cos && return sec
+    op === tan && return cot
+    op === csc && return sin
+    op === sec && return cos
+    op === cot && return tan
+    return nothing
+end
 
-simplify_trigs(eq) = expand(Fixpoint(Prewalk(PassThrough(Chain(trigs_rules))))(value(eq)))
+function _simplify_trigs_node(y)
+    if !iscall(y)
+        return y
+    end
+    op = operation(y)
+    a = arguments(y)
+    # Match the top-level rule before recursing (Prewalk semantics)
+    if length(a) == 1
+        arg = a[1]
+        if op === tan
+            return sin(arg) / cos(arg)
+        elseif op === sec
+            return one(arg) / cos(arg)
+        elseif op === csc
+            return one(arg) / sin(arg)
+        elseif op === cot
+            return cos(arg) / sin(arg)
+        elseif op === tanh
+            return sinh(arg) / cosh(arg)
+        elseif op === sech
+            return one(arg) / cosh(arg)
+        elseif op === csch
+            return one(arg) / sinh(arg)
+        elseif op === coth
+            return cosh(arg) / sinh(arg)
+        elseif iscall(arg)
+            aop = operation(arg)
+            aa = arguments(arg)
+            if aop === (*) && length(aa) == 2 && is_int_gt_one(aa[1])
+                rew = _trig_angle_multiple(op, aa[1], aa[2])
+                rew !== nothing && return rew
+            elseif aop === (+) && length(aa) == 2
+                rew = _trig_angle_add(op, aa[1], aa[2])
+                rew !== nothing && return rew
+            elseif aop === (-) && length(aa) == 2
+                rew = _trig_angle_sub(op, aa[1], aa[2])
+                rew !== nothing && return rew
+            end
+        end
+    elseif op === (/) && length(a) == 2 && is_number(a[1]) && a[1] == 1 && iscall(a[2])
+        den = a[2]
+        dop = operation(den)
+        da = arguments(den)
+        if length(da) == 1
+            rop = _trig_reciprocal(dop)
+            rop !== nothing && return rop(da[1])
+        elseif dop === (^) && length(da) == 2 && iscall(da[1]) && length(arguments(da[1])) == 1
+            rop = _trig_reciprocal(operation(da[1]))
+            rop !== nothing && return rop(arguments(da[1])[1])^da[2]
+        end
+    elseif op === (*)
+        exp_sum = nothing
+        exp_count = 0
+        other_prod = nothing
+        for f in a
+            if iscall(f) && operation(f) === exp && length(arguments(f)) == 1
+                exp_arg = arguments(f)[1]
+                exp_sum = exp_sum === nothing ? exp_arg : exp_sum + exp_arg
+                exp_count += 1
+            else
+                other_prod = other_prod === nothing ? f : other_prod * f
+            end
+        end
+        if exp_count >= 2
+            merged = exp(exp_sum)
+            return other_prod === nothing ? merged : merged * other_prod
+        end
+    end
+
+    new_args = Any[_simplify_trigs_node(t) for t in a]
+    if all(i -> new_args[i] === a[i], eachindex(a))
+        return y
+    end
+    return op(new_args...)
+end
+
+function simplify_trigs(eq)
+    cur = value(eq)
+    prev = nothing
+    for _ in 1:20
+        next = _simplify_trigs_node(cur)
+        (isequal(next, cur) || (prev !== nothing && isequal(next, prev))) && break
+        prev = cur
+        cur = next
+    end
+    return expand(cur)
+end
 
 ##############################################################################
 
@@ -343,50 +381,55 @@ function decompose_rational(eq)
     return p
 end
 
-# Helper for rational rules - distribute Ω over sum
-apply_sum_omega_rat(xs) = length(xs) == 1 ? Ω(xs[1]) : Ω(xs[1]) + apply_sum_omega_rat(xs[2:end])
-# Helper for rational rules - distribute Ω over product
-apply_prod_omega_rat(xs) = length(xs) == 1 ? Ω(xs[1]) : Ω(xs[1]) * apply_prod_omega_rat(xs[2:end])
-
-rational_rules = [
-    @rule Ω(+(~~xs)) => apply_sum_omega_rat(~~xs)
-    @rule Ω(*(~~xs)) => apply_prod_omega_rat(~~xs)
-    @rule Ω(^(~x::is_poly, ~k::is_neg_int)) => expand(
-        ^(
-            decompose_rational(~x),
-            -~k
-        )
-    )
-    @rule Ω(
-        ~x /
-            ^(~y::is_poly, ~k::is_pos_int)
-    ) => expand(
-        ~x *
-            ^(
-            decompose_rational(~y),
-            ~k
-        )
-    )
-    @rule Ω(~x / ~y::is_poly) => expand(~x * decompose_rational(~y))
-    # @rule Ω(^(~x,~k)) => ^(~x, ~k)
-    @rule Ω(sqrt(~x::is_poly)) => prod(sqrt(f) for f in factor_poly(~x))
-    @rule Ω(log(~x::is_poly)) => sum(log(f) for f in factor_poly(~x))
-    @rule Ω(~x) => ~x
-]
-
-factor_rational(eq) = Prewalk(PassThrough(Chain(rational_rules)))(Ω(value(eq)))
+function factor_rational(eq)
+    y = value(eq)
+    if !iscall(y)
+        return y
+    end
+    op = operation(y)
+    a = arguments(y)
+    if op === (+)
+        return sum(factor_rational, a)
+    elseif op === (*)
+        return prod(factor_rational, a)
+    elseif op === (^) && length(a) == 2 && is_poly(a[1]) && is_neg_int(a[2])
+        return expand(decompose_rational(a[1])^(-a[2]))
+    elseif op === (/) && length(a) == 2
+        num, den = a[1], a[2]
+        if iscall(den) && operation(den) === (^) && length(arguments(den)) == 2
+            base, k = arguments(den)
+            if is_poly(base) && is_pos_int(k)
+                return expand(num * decompose_rational(base)^k)
+            end
+        end
+        if is_poly(den)
+            return expand(num * decompose_rational(den))
+        end
+        return y
+    elseif op === sqrt && length(a) == 1 && is_poly(a[1])
+        return prod(sqrt(f) for f in factor_poly(a[1]))
+    elseif op === log && length(a) == 1 && is_poly(a[1])
+        return sum(log(f) for f in factor_poly(a[1]))
+    else
+        return y
+    end
+end
 
 ###############################################################################
 
-inv_rules = [
-    @rule Ω(1 / ~x) => ~x
-    @rule Ω(~x / ~y) => Ω(~x) * ~y
-    @rule Ω(^(~x, -1)) => ~x
-    @rule Ω(^(~x, ~k)) => ^(Ω(~x), ~k)
-    @rule Ω(~x) => 1 / ~x
-]
-
-inverse(eq) = Prewalk(PassThrough(Chain(inv_rules)))(Ω(value(eq)))
+function inverse(eq)
+    y = value(eq)
+    if iscall(y)
+        op = operation(y)
+        a = arguments(y)
+        if op === (/) && length(a) == 2
+            return isequal(a[1], 1) ? a[2] : inverse(a[1]) * a[2]
+        elseif op === (^) && length(a) == 2
+            return isequal(a[2], -1) ? a[1] : inverse(a[1])^a[2]
+        end
+    end
+    return 1 / y
+end
 
 ###############################################################################
 

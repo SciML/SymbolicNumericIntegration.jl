@@ -299,7 +299,7 @@ function hints(eq, x, basis; plan = default_plan())
             sel = abs.(q) .> abstol
             h = [basis[i] for i in 1:length(basis) if sel[i]]
         else
-            h = []
+            h = Any[]
         end
 
         return h, ε
@@ -332,12 +332,24 @@ The shortest successful vector of basis terms, or `nothing` when no trial passes
 the numerical residual tolerance.
 """
 function best_hints(eq, x, basis; plan = default_plan(), num_trials = 10)
-    H = []
+    H = Vector{Any}()
     L = Int[]
+
+    # Pre-cache compiled integrand and basis derivatives once when there are no
+    # symbolic constants to substitute, avoiding redundant `build_function` calls
+    # across trials.
+    was_cached = !isempty(basis) && all(b -> b isa ExprCache, basis)
+    if isempty(sym_consts(eq, x))
+        eq_work = cache(eq)
+        basis_work = was_cached ? basis : cache.(basis)
+    else
+        eq_work = eq
+        basis_work = basis
+    end
 
     for _ in 1:num_trials
         try
-            h, err = hints(eq, x, basis; plan)
+            h, err = hints(eq_work, x, basis_work; plan)
             if err < plan.abstol
                 push!(H, h)
                 push!(L, length(h))
@@ -352,5 +364,6 @@ function best_hints(eq, x, basis; plan = default_plan(), num_trials = 10)
     end
 
     _, idx = findmin(L)
-    return H[idx]
+    best = H[idx]
+    return was_cached ? best : expr.(best)
 end
