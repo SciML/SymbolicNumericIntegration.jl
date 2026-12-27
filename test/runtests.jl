@@ -21,6 +21,9 @@ run_tests(;
         @safetestset "definite integral with infinite bounds" begin
             include("definite_integral_tests.jl")
         end
+        @safetestset "basis evaluator reuse" begin
+            include("basis_evaluator_tests.jl")
+        end
     end,
     qa = (; env = joinpath(@__DIR__, "qa"), body = joinpath(@__DIR__, "qa", "qa.jl")),
 )
