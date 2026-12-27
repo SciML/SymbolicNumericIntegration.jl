@@ -69,13 +69,11 @@ end
 @register_symbolic Li(z)
 @register_symbolic Erfi(z)
 
-derivative(::typeof(Ei), args::NTuple{1, Any}, ::Val{1}) = exp(args[1]) / args[1]
-derivative(::typeof(Si), args::NTuple{1, Any}, ::Val{1}) = sin(args[1]) / args[1]
-derivative(::typeof(Ci), args::NTuple{1, Any}, ::Val{1}) = cos(args[1]) / args[1]
-derivative(::typeof(Li), args::NTuple{1, Any}, ::Val{1}) = 1 / log(args[1])
-function derivative(::typeof(Erfi), args::NTuple{1, Any}, ::Val{1})
-    return 2 / sqrt(2) * exp(args[1]^2)
-end
+@register_derivative Ei(z) 1 exp(z) / z
+@register_derivative Si(z) 1 sin(z) / z
+@register_derivative Ci(z) 1 cos(z) / z
+@register_derivative Li(z) 1 1 / log(z)
+@register_derivative Erfi(z) 1 (2 / sqrt(π)) * exp(z^2)
 
 @syms 𝑥 si(𝑥) ci(𝑥) ei(𝑥) li(𝑥) erfi_(𝑥)
 
