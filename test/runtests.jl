@@ -21,6 +21,9 @@ run_tests(;
         @safetestset "definite integral with infinite bounds" begin
             include("definite_integral_tests.jl")
         end
+        @safetestset "special function derivatives" begin
+            include("special_function_derivatives.jl")
+        end
         @safetestset "basis evaluator reuse" begin
             include("basis_evaluator_tests.jl")
         end
