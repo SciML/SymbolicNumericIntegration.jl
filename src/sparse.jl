@@ -48,22 +48,29 @@ end
 #   A: the normalized training matrix, we seek a vector q such that A * q = 1
 #   X: a vector of complex test points
 #   V: a verification matrix of dimensions [nv, size(A,2)]
-function init_basis_matrix(eq, x, basis; plan = default_plan(), nv = 1)
+function init_basis_matrix(eq, x, basis; plan = default_plan(), nv = 1, evaluator_cache = nothing)
     n = length(basis)
-    eq = value(eq)
-    basis = value.(basis)
 
     A = zeros(Complex{Float64}, (n + nv, n))
     X = zeros(Complex{Float64}, n + nv)
 
-    S = subs_symbols(eq, x)
-    if !isempty(S)
-        eq = substitute(eq, S)
-        basis = [substitute(y, S) for y in basis]
-    end
+    evaluators = evaluator_cache === nothing ? nothing : evaluator_cache[]
+    if evaluators === nothing
+        eq = value(eq)
+        basis = value.(basis)
+        S = subs_symbols(eq, x)
+        if !isempty(S)
+            eq = substitute(eq, S)
+            basis = [substitute(y, S) for y in basis]
+            evaluator_cache = nothing
+        end
 
-    eq_fun = fun!(eq, x)
-    Δbasis_fun = deriv_fun!.(basis, x)
+        evaluators = (fun!(eq, x), deriv_fun!.(basis, x))
+        if evaluator_cache !== nothing
+            evaluator_cache[] = evaluators
+        end
+    end
+    eq_fun, Δbasis_fun = evaluators
 
     k = 1
     l = 10 * (n + nv) # max attempt
@@ -175,9 +182,9 @@ end
 
 ############################# Hints Generation ###############################
 
-function hints(eq, x, basis; plan = default_plan())
+function hints(eq, x, basis; plan = default_plan(), evaluator_cache = nothing)
     abstol = plan.abstol
-    A, X, V = init_basis_matrix(eq, x, basis; plan)
+    A, X, V = init_basis_matrix(eq, x, basis; plan, evaluator_cache)
     # find a linearly independent subset of the basis
     l = find_independent_subset(A; abstol)
     A, V, basis = A[:, l], V[:, l], basis[l]
@@ -229,10 +236,11 @@ the numerical residual tolerance.
 function best_hints(eq, x, basis; plan = default_plan(), num_trials = 10)
     H = []
     L = Int[]
+    evaluator_cache = Ref{Union{Nothing, Tuple}}(nothing)
 
     for _ in 1:num_trials
         try
-            h, err = hints(eq, x, basis; plan)
+            h, err = hints(eq, x, basis; plan, evaluator_cache)
             if err < plan.abstol
                 push!(H, h)
                 push!(L, length(h))
