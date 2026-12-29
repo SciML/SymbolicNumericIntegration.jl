@@ -13,9 +13,8 @@ using SymbolicUtils: @acrule, @rule, @syms, BasicSymbolic, arguments, expand, is
 using SymbolicUtils.Code: toexpr
 using SymbolicUtils.Rewriters: Chain, Fixpoint, PassThrough, Prewalk
 import Symbolics
-using Symbolics: @register_symbolic, @variables, Differential, Equation, Num, build_function,
-    expand_derivatives, get_variables, scalarize, unwrap, value
-import Symbolics: derivative
+using Symbolics: @register_derivative, @register_symbolic, @variables, Differential, Equation,
+    Num, build_function, expand_derivatives, get_variables, scalarize, unwrap, value
 using TermInterface: iscall
 
 """
