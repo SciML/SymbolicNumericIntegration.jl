@@ -44,7 +44,9 @@ julia> integrate(x * sin(a * x), (x, 0, 1); symbolic = true, detailed = false)
   - `complex_plane` (default: `true`): Sample verification points in the complex
     plane. Set to `false` to sample on the real axis.
   - `radius` (default: `5.0`): Radius of the verification-point disk.
-  - `opt` (default: `STLSQ(exp.(-10:1:0))`): the sparse regression optimizer (from DataDrivenSparse)
+  - `opt` (default: `nothing`): use built-in sequentially thresholded least squares with
+    thresholds `exp.(-10:1:0)`. To pass a custom DataDrivenSparse optimizer, load
+    DataDrivenSparse and DataDrivenDiffEq.
   - `homotopy` (default: `true`): *deprecated*, will be removed in a future version
   - `use_optim` (default: `false`): *deprecated*, will be removed in a future version
   - `detailed` (default: `true`): Return `(solved, unsolved, err)`. When `false`,
@@ -67,7 +69,7 @@ function integrate(
         num_trials = 10,
         radius = 5.0,
         show_basis = false,
-        opt = STLSQ(exp.(-10:1:0)),
+        opt = nothing,
         bypass = false,
         symbolic = false,
         max_basis = 100,

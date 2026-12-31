@@ -1,5 +1,5 @@
 using Random: randn, seed!
-using SymbolicNumericIntegration: best_hints, init_basis_matrix
+using SymbolicNumericIntegration: _sparse_coefficients, best_hints, init_basis_matrix
 using Symbolics: @variables, value
 using Test
 
@@ -20,6 +20,15 @@ basis = [x^2 / 2]
     @test isequal(best_hints(x, var, basis), basis)
     @test isnothing(best_hints(x, var, basis; num_trials = 0))
     @test isnothing(best_hints(x, var, [x]))
+end
+
+@testset "Built-in sparse regression" begin
+    A = [1.0 0; 0 1; 0 0; 0 0]
+    @test _sparse_coefficients(A, [2.0 0.02 0.4 0.4], nothing) ≈ [2.0, 0.0]
+    @test _sparse_coefficients(reshape([1.0 + im], 1, 1), ones(1, 1), nothing) ≈
+        [0.5 - 0.5im]
+    @test isempty(_sparse_coefficients(zeros(2, 0), ones(1, 2), nothing))
+    @test_throws ArgumentError _sparse_coefficients(A, ones(1, 4), :unsupported)
 end
 
 @testset "Fresh parameter substitutions" begin

@@ -98,30 +98,63 @@ function init_basis_matrix(eq, x, basis; plan = default_plan(), nv = 1, evaluato
     return A[1:n, :], X[1:n], A[(n + 1):end, :]
 end
 
-function sparse_coefficients(A, b, plan)
-    solver = SparseLinearSolver(
-        plan.opt,
-        options = DataDrivenCommonOptions(
-            verbose = false,
-            maxiters = 1000
+sparse_coefficients(A, b, plan) = _sparse_coefficients(A, b, plan.opt)
+
+_sparse_coefficients(A, b, ::Nothing) = solve_sparse_coefficients(stlsq, A, b)
+
+function _sparse_coefficients(A, b, opt)
+    throw(
+        ArgumentError(
+            lazy"Unsupported sparse regression optimizer $(typeof(opt)); use opt = nothing or load DataDrivenSparse and DataDrivenDiffEq and pass a DataDrivenSparse optimizer."
         )
     )
+end
 
+function solve_sparse_coefficients(solve, A, b)
     if eltype(A) <: Real
-        res, _... = solver(A', b)
-        return vec(coef(first(res)))
+        return solve(A', b)
     end
 
-    # DataDrivenSparse's public STLSQ solver operates on real-valued threshold
-    # comparisons. Realifying the regression preserves the complex linear system
-    # without extending its private active-set implementation.
+    # Keep thresholding the real and imaginary coefficients separately.
     real_system = [real(A) -imag(A); imag(A) real(A)]
     n = size(A, 1)
     targets = permutedims(vcat(ones(n), zeros(n)))
-    res, _... = solver(real_system', targets)
-    q = vec(coef(first(res)))
+    q = solve(real_system', targets)
     m = size(A, 2)
     return complex.(q[1:m], q[(m + 1):(2m)])
+end
+
+function stlsq(X, b)
+    thresholds = exp.(-10:1:0)
+    coefficients = b / X
+    previous = similar(coefficients)
+    active = vec(abs.(coefficients) .> first(thresholds))
+    best = similar(coefficients)
+    best_score = Inf
+    n = length(b)
+    tol = sqrt(eps())
+
+    for (j, λ) in enumerate(thresholds)
+        for _ in 1:1000
+            previous .= coefficients
+            coefficients[1:1, active] .= b / X[active, :]
+            active .= vec(abs.(coefficients) .> λ)
+            coefficients[1:1, .!active] .= 0
+
+            rss = sum(abs2, coefficients * X .- b)
+            score = n * log(rss / n) + count(active) * log(n)
+            if j == 1 || score <= best_score
+                best .= coefficients
+                best_score = score
+            end
+
+            any(active) || break
+            δ = norm(coefficients .- previous)
+            (δ < tol || δ / norm(coefficients) < tol) && break
+        end
+    end
+
+    return vec(best)
 end
 
 # Returns vector q, such that A * q = 1, and it passes

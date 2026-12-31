@@ -1,11 +1,8 @@
 module SymbolicNumericIntegration
 
-using DataDrivenDiffEq: DataDrivenCommonOptions
-using DataDrivenSparse: STLSQ, SparseLinearSolver
 using DataStructures: Queue
-using LinearAlgebra: diag, qr
+using LinearAlgebra: diag, norm, qr
 using SpecialFunctions: cosint, erfi, expint, sinint
-using StatsAPI: coef
 using Statistics: mean, std
 using SymbolicLimits: limit
 using SymbolicUtils: @acrule, @rule, @syms, BasicSymbolic, arguments, expand, issym, operation,
@@ -31,7 +28,7 @@ struct NumericalPlan
     opt
 end
 
-default_plan() = NumericalPlan(1.0e-6, 5.0, true, STLSQ(exp.(-10:1:0)))
+default_plan() = NumericalPlan(1.0e-6, 5.0, true, nothing)
 
 include("utils.jl")
 include("tree.jl")
@@ -61,6 +58,7 @@ using PrecompileTools: @compile_workload, @setup_workload
         @variables x
         integrate(x, x; symbolic = true, detailed = false)
         integrate(exp(-x), (x, 0, Inf); symbolic = true, detailed = false)
+        integrate(x^2 + sin(x), x)
     end
 end
 
