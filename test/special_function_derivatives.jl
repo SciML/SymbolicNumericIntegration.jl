@@ -1,4 +1,4 @@
-using Random: seed!
+using StableRNGs: StableRNG
 using SymbolicNumericIntegration: Ci, Ei, Erfi, Li, Si, integrate
 using Symbolics: @variables, build_function, derivative
 using Test
@@ -18,8 +18,7 @@ end
 
 @testset "Gaussian exponential integrals" begin
     for (integrand, reference) in ((x * exp(-x^2), t -> t * exp(-t^2)), (exp(x^2), t -> exp(t^2)))
-        seed!(41041)
-        sol, unsolved, _ = integrate(integrand, x; num_trials = 4)
+        sol, unsolved, _ = integrate(integrand, x; num_trials = 4, rng = StableRNG(41041))
         @test isequal(unsolved, 0)
         differentiated = build_function(derivative(sol, x), x; expression = false)
         for t in (0.25, 1.0)

@@ -81,11 +81,11 @@ function convert_axiom(sym)
     return convert_axiom(name)
 end
 
-function test_point(complex_plane, radius)
+function test_point(complex_plane, radius, i = 1, n = 5)
     if complex_plane
-        return radius * sqrt(rand()) * cis(2π * rand())
+        return radius * (0.5 + i / (2 * (n + 1))) * cispi((2i - 1) / n)
     else
-        return Complex(radius * (2 * rand() - 1))
+        return Complex(radius * ((2i - 1) / n - 1))
     end
 end
 
@@ -93,7 +93,7 @@ function accept_integral(sol, ans, x; radius = 1.0, abstol = 1.0e-3, n = 5)
     try
         ϵ = zeros(n)
         for i in 1:n
-            x₀ = test_point(true, radius)
+            x₀ = test_point(true, radius, i, n)
             ϵ[i] = value(abs(substitute(sol - ans, Dict(x => x₀))))
         end
         return maximum(ϵ) - minimum(ϵ) <= abstol

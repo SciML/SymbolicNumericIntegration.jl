@@ -58,7 +58,7 @@ function init_basis_matrix(eq, x, basis; plan = default_plan(), nv = 1, evaluato
     if evaluators === nothing
         eq = value(eq)
         basis = value.(basis)
-        S = subs_symbols(eq, x)
+        S = subs_symbols(eq, x; plan.rng)
         if !isempty(S)
             eq = substitute(eq, S)
             basis = [substitute(y, S) for y in basis]
@@ -77,7 +77,7 @@ function init_basis_matrix(eq, x, basis; plan = default_plan(), nv = 1, evaluato
 
     while k <= n + nv && l > 0
         try
-            x₀ = test_point(plan.complex_plane, plan.radius)
+            x₀ = test_point(plan.complex_plane, plan.radius; plan.rng)
             X[k] = x₀
             b₀ = eq_fun(X[k])
 

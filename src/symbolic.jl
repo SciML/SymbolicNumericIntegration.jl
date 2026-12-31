@@ -123,16 +123,16 @@ end
 #
 # note that the values are real by wrapped in a complex wrapper
 # to prevent functions like sqrt and log from throwing errors
-function subs_symbols(eq, x; include_x = false, radius = 5.0, as_complex = true)
+function subs_symbols(eq, x; include_x = false, radius = 5.0, as_complex = true, rng = default_rng())
     S = Dict()
     for v in get_variables(value(eq))
         if !isequal(v, x)
-            S[v] = as_complex ? Complex(randn()) : randn()
+            S[v] = as_complex ? Complex(randn(rng)) : randn(rng)
         end
     end
 
     if include_x
-        S[x] = as_complex ? Complex(randn()) : randn()
+        S[x] = as_complex ? Complex(randn(rng)) : randn(rng)
     end
 
     return S
@@ -221,12 +221,12 @@ end
 Expression = Union{Num, BasicSymbolic, Number}
 
 # The pre-processed integral problem
-struct Problem
+struct Problem{P <: NumericalPlan}
     eq::Expression          # integrand
     x::Expression           # independent variable
     coef::Expression        # coefficient of the integrand
     ker::Array{Expression}  # the pruned list of the basis expressions (kernel)
-    plan::NumericalPlan     # the numerical plan, containing various parameters
+    plan::P                 # the numerical plan, containing various parameters
 end
 
 # Constructor to create a Problem for integrand eq
@@ -237,7 +237,7 @@ function Problem(eq, x; plan = default_plan())
     if is_holonomic(eq, x)
         basis = blender(eq, x)
     else
-        basis = generate_homotopy(eq, x)
+        basis = generate_homotopy(eq, x; plan.rng)
     end
 
     ker = best_hints(eq, x, basis; plan)
@@ -252,7 +252,7 @@ function Problem(eq, x; plan = default_plan())
 
     ker = [atomize(y, x)[2] for y in ker]
 
-    return Problem(
+    return Problem{typeof(plan)}(
         eq,
         x,
         coef,
@@ -311,7 +311,7 @@ function solver(prob::Problem)
     return nothing
 end
 
-subs_symbols(prob::Problem) = subs_symbols(prob.eq, prob.x)
+subs_symbols(prob::Problem) = subs_symbols(prob.eq, prob.x; prob.plan.rng)
 
 """
     IntegrationAlgorithm
@@ -383,7 +383,7 @@ function make_square(prob::Problem, alg::SymbolicIntegrator)
     S = subs_symbols(prob)
 
     for i in 1:n
-        S[prob.x] = Complex(randn())
+        S[prob.x] = Complex(randn(prob.plan.rng))
         q = sum(substitute(k, S) * v for (k, v) in alg.frags)
         Q = (q ~ 0)
         if Q isa Array
@@ -431,7 +431,7 @@ function NumericIntegrator(prob::Problem; nv = 1)
     X = zeros(Complex{Float64}, n + nv)
 
     for i in 1:(n + nv)
-        S = subs_symbols(eq, x; include_x = true, plan.radius)
+        S = subs_symbols(eq, x; include_x = true, plan.radius, plan.rng)
         X[i] = S[x]
         b₀ = complex_from_num(substitute(eq, S))
 

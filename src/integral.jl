@@ -44,6 +44,8 @@ julia> integrate(x * sin(a * x), (x, 0, 1); symbolic = true, detailed = false)
   - `complex_plane` (default: `true`): Sample verification points in the complex
     plane. Set to `false` to sample on the real axis.
   - `radius` (default: `5.0`): Radius of the verification-point disk.
+  - `rng` (default: `Random.default_rng()`): Random number generator for numerical
+    sampling and root initialization. Pass a seeded generator for reproducible sampling.
   - `opt` (default: `STLSQ(exp.(-10:1:0))`): the sparse regression optimizer (from DataDrivenSparse)
   - `homotopy` (default: `true`): *deprecated*, will be removed in a future version
   - `use_optim` (default: `false`): *deprecated*, will be removed in a future version
@@ -75,7 +77,8 @@ function integrate(
         complex_plane = true,
         homotopy = true,
         use_optim = false,
-        detailed = true
+        detailed = true,
+        rng = default_rng()
     )
     deprecation_warnings(; homotopy, use_optim)
 
@@ -109,7 +112,7 @@ function integrate(
         end
     end
 
-    plan = NumericalPlan(abstol, radius, complex_plane, opt)
+    plan = NumericalPlan(abstol, radius, complex_plane, opt; rng)
 
     s, u,
         ε = integrate_sum(
@@ -252,21 +255,21 @@ function get_err(p, sol)
 end
 
 # integrate_sum applies the integral summation rule ∫ Σᵢ fᵢ(x) dx = Σᵢ ∫ fᵢ(x) dx
-function integrate_sum(eq, x; bypass = false, kwargs...)
+function integrate_sum(eq, x; plan, bypass = false, kwargs...)
     solved = 0
     unsolved = 0
     ε₀ = 0
     ts = bypass ? [eq] : terms(eq)
 
     for p in ts
-        sol = integrate_term(p, x; kwargs...)
+        sol = integrate_term(p, x; plan, kwargs...)
         solved += get_solved(p, sol)
         unsolved += get_unsolved(p, sol)
         ε₀ = max(ε₀, get_err(p, sol))
     end
 
     if !isequal(unsolved, 0) && isempty(sym_consts(unsolved, x))
-        eq = factor_rational(simplify_trigs(unsolved))
+        eq = factor_rational(simplify_trigs(unsolved); plan.rng)
 
         if !isequal(eq, unsolved)
             eq = expand(eq)
@@ -275,7 +278,7 @@ function integrate_sum(eq, x; bypass = false, kwargs...)
             ts = bypass ? [eq] : terms(eq)
 
             for p in ts
-                sol = integrate_term(p, x; kwargs...)
+                sol = integrate_term(p, x; plan, kwargs...)
                 solved += get_solved(p, sol)
                 unsolved += get_unsolved(p, sol)
                 ε₀ = max(ε₀, get_err(p, sol))
@@ -322,17 +325,17 @@ function integrate_term(eq, x; kwargs...)
     end
 
     if symbolic
-        return try_symbolic(eq, x, has_sym_consts, params)
+        return try_symbolic(eq, x, has_sym_consts, params; plan = default_plan(; plan.rng))
     end
 
     eq = cache(eq)
-    basis1 = generate_basis(eq, x, false)
+    basis1 = generate_basis(eq, x, false; plan.rng)
 
     if has_sym_consts
         # kernel-based ansatz generator does not work correctly with sym consts
         basis2 = basis1
     else
-        basis2 = generate_basis(eq, x, true)
+        basis2 = generate_basis(eq, x, true; plan.rng)
     end
 
     if show_basis
