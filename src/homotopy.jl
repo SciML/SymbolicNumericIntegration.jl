@@ -84,12 +84,12 @@ guard_zero(x) = isequal(x, 0) ? one(x) : x
 # The core of ansatz generation.
 # The name is not accurate and should be changed (not really homotopy,
 # just inspired from!)
-function generate_homotopy(eq, x)
+function generate_homotopy(eq, x, rules)
     eq = value(eq)
     x = value(x)
 
     if is_add(eq)
-        return unique(union([generate_homotopy(t, x) for t in args(eq)]...))
+        return unique(union([generate_homotopy(t, x, rules) for t in args(eq)]...))
     end
 
     p = transform(eq, x)
@@ -98,7 +98,7 @@ function generate_homotopy(eq, x)
 
     for i in 1:length(ks)
         μ = u[i]
-        y, dy = apply_partial_int_rules(sub[μ], x)
+        y, dy = rules(𝛷(x, value(sub[μ])))
 
         y = substitute(y, sub)
         ∂y = guard_zero(diff(dy, x))
@@ -113,11 +113,13 @@ function generate_homotopy(eq, x)
     return unique([x; [equivalent(t, x) for t in terms(S)]])
 end
 
+generate_homotopy(eq, x; rng = default_rng()) = generate_homotopy(eq, x, Chain(partial_int_rules(rng)))
+
 ########################## Main Integration Rules ##################################
 
 @syms 𝛷(x, w)
 
-partial_int_rules = [
+make_partial_int_rules(rng) = [
     # trigonometric functions
     @rule 𝛷(~x, sin(~u)) => (cos(~u) + si(~u), ~u)
     @rule 𝛷(~x, cos(~u)) => (sin(~u) + ci(~u), ~u)
@@ -172,7 +174,7 @@ partial_int_rules = [
         log(~u)
     ) => (
         ~u + ~u * log(~u) +
-            sum(pow_minus_rule(~u, ~x, -1); init = one(~u)),
+            sum(pow_minus_rule(~u, ~x, -1; rng); init = one(~u)),
         ~u,
     )
     @rule 𝛷(~x, 1 / log(~u)) => (log(log(~u)) + li(~u), ~u)
@@ -180,16 +182,16 @@ partial_int_rules = [
     @rule 𝛷(~x, ^(exp(~u), ~k::is_neg)) => (^(exp(-~u), -~k), ~u)
     # square-root functions
     @rule 𝛷(~x, ^(~u, ~k::is_abs_half)) => (
-        sum(sqrt_rule(~u, ~x, ~k); init = one(~u)), ~u,
+        sum(sqrt_rule(~u, ~x, ~k; rng); init = one(~u)), ~u,
     )
     @rule 𝛷(~x, sqrt(~u)) => (
-        sum(sqrt_rule(~u, ~x, 0.5); init = one(~u)), ~u,
+        sum(sqrt_rule(~u, ~x, 0.5; rng); init = one(~u)), ~u,
     )
     @rule 𝛷(
         ~x, 1 /
             sqrt(~u)
     ) => (
-        sum(sqrt_rule(~u, ~x, -0.5); init = one(~u)), ~u,
+        sum(sqrt_rule(~u, ~x, -0.5; rng); init = one(~u)), ~u,
     )
     # rational functions
     @rule 𝛷(
@@ -200,7 +202,8 @@ partial_int_rules = [
             pow_minus_rule(
                 ~u,
                 ~x,
-                -~k
+                -~k;
+                rng
             );
             init = one(~u)
         ),
@@ -209,7 +212,7 @@ partial_int_rules = [
     @rule 𝛷(
         ~x, 1 / ~u::is_univar_poly
     ) => (
-        sum(pow_minus_rule(~u, ~x, -1); init = one(~u)),
+        sum(pow_minus_rule(~u, ~x, -1; rng); init = one(~u)),
         ~u,
     )
     @rule 𝛷(~x, ^(~u, -1)) => (log(~u) + ~u * log(~u), ~u)
@@ -224,14 +227,14 @@ partial_int_rules = [
     @rule 𝛷(~x, ~u) => ((~u + ^(~u, 2)), ~u)
 ]
 
-function apply_partial_int_rules(eq, x)
-    y, dy = Chain(partial_int_rules)(𝛷(x, value(eq)))
-    return y, dy
-end
+# TaskLocalRNG has no state of its own; shared rules draw from the calling task.
+const DEFAULT_PARTIAL_INT_RULES = make_partial_int_rules(TaskLocalRNG())
+partial_int_rules(::TaskLocalRNG) = DEFAULT_PARTIAL_INT_RULES
+partial_int_rules(rng) = make_partial_int_rules(rng)
 
 ################################################################
 
-function pow_minus_rule(p, x, k; abstol = 1.0e-8)
+function pow_minus_rule(p, x, k; abstol = 1.0e-8, rng = default_rng())
     if !is_univar_poly(p)
         return [p^k, p^(k + 1), log(p), p * log(p)]
     end
@@ -240,7 +243,7 @@ function pow_minus_rule(p, x, k; abstol = 1.0e-8)
     d = poly_deg(p)
 
     for j in 1:10  # will try 10 times to find the roots
-        r, s = find_roots(p, x)
+        r, s = find_roots(p, x; rng)
         if length(r) + length(s) >= d
             break
         end
@@ -269,7 +272,7 @@ function pow_minus_rule(p, x, k; abstol = 1.0e-8)
     end
 end
 
-function sqrt_rule(p, x, k)
+function sqrt_rule(p, x, k; rng = default_rng())
     h = Any[p^k, p^(k + 1)]
 
     Δ = diff(p, x)
@@ -282,7 +285,7 @@ function sqrt_rule(p, x, k)
     # x = var(p)
 
     if poly_deg(p) == 2
-        r, s = find_roots(p, x)
+        r, s = find_roots(p, x; rng)
         l = leading(p, x)
         if length(r) == 2
             if sum(r) ≈ 0

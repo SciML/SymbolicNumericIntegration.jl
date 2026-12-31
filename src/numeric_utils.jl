@@ -9,11 +9,11 @@ function find_independent_subset(A; abstol = 1.0e-3)
     return abs.(diag(R)) .> abstol
 end
 
-function test_point(complex_plane, radius)
+function test_point(complex_plane, radius; rng = default_rng())
     if complex_plane
-        return radius * sqrt(rand()) * cis(2π * rand())
+        return radius * sqrt(rand(rng)) * cis(2π * rand(rng))
     else
-        return Complex(radius * (2 * rand() - 1))
+        return Complex(radius * (2 * rand(rng) - 1))
     end
 end
 
@@ -21,13 +21,13 @@ function accept_solution(eq, x, sol; plan = default_plan())
     try
         # x₀ = test_point(plan.complex_plane, plan.radius)
         # Δ = substitute(diff(sol, x) - expr(eq), Dict(x => x₀))
-        S = subs_symbols(eq, x; include_x = true, plan.radius)
+        S = subs_symbols(eq, x; include_x = true, plan.radius, plan.rng)
         # Also substitute any symbols in sol that may not be in eq
         # Use value() to ensure consistent comparison with x (which may be BasicSymbolic)
         x_val = value(x)
         for v in get_variables(value(sol))
             if !haskey(S, v) && !isequal(v, x_val)
-                S[v] = Complex(randn())
+                S[v] = Complex(randn(plan.rng))
             end
         end
         Δ = substitute(diff(sol, x) - expr(eq), S)

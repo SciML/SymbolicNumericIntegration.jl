@@ -34,7 +34,7 @@ function solve_newton(T, p, ∂p, x, x₀, zs; abstol = 1.0e-10, maxiter = 50, s
     return nothing
 end
 
-function find_roots(T, p, x; abstol = 1.0e-8, num_roots = 0)
+function find_roots(T, p, x; abstol = 1.0e-8, num_roots = 0, rng = default_rng())
     n = (num_roots == 0 ? poly_deg(p) : num_roots)
     abstol = T(abstol)
 
@@ -59,7 +59,7 @@ function find_roots(T, p, x; abstol = 1.0e-8, num_roots = 0)
     ∂p = expand_derivatives(Differential(x)(p))
 
     while length(zs) < n
-        z = solve_newton(Complex{T}, p, ∂p, x, cis(2π * rand()), zs; abstol)
+        z = solve_newton(Complex{T}, p, ∂p, x, cis(2π * rand(rng)), zs; abstol)
         if z != nothing
             if abs(imag(z)) < abstol
                 push!(zs, Complex(real(z)))
@@ -85,6 +85,6 @@ function find_roots(T, p, x; abstol = 1.0e-8, num_roots = 0)
     return sort(r), s
 end
 
-function find_roots(p, x; abstol = 1.0e-8, num_roots = 0)
-    return find_roots(Float64, p, x; num_roots, abstol)
+function find_roots(p, x; abstol = 1.0e-8, num_roots = 0, rng = default_rng())
+    return find_roots(Float64, p, x; num_roots, abstol, rng)
 end

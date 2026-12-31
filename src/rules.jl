@@ -253,9 +253,9 @@ simplify_trigs(eq) = expand(Fixpoint(Prewalk(PassThrough(Chain(trigs_rules))))(v
 
 ##############################################################################
 
-function factor_poly(p)
+function factor_poly(p; rng = default_rng())
     x = var(p)
-    r, s = find_roots(p, x)
+    r, s = find_roots(p, x; rng)
     s = s[1:2:end]
     r = nice_parameter.(r)
     s = nice_parameter.(s)
@@ -265,7 +265,7 @@ function factor_poly(p)
     ]
 end
 
-function decompose_rational(eq)
+function decompose_rational(eq; rng = default_rng())
     if poly_deg(eq) == 1
         return inverse(eq)
     end
@@ -274,7 +274,7 @@ function decompose_rational(eq)
     d = poly_deg(eq)
 
     for j in 1:10  # will try 10 times to find the roots
-        r, s = find_roots(eq, x)
+        r, s = find_roots(eq, x; rng)
         if length(r) + length(s) >= d
             break
         end
@@ -297,7 +297,7 @@ function decompose_rational(eq)
     b = zeros(Complex{Float64}, n)
 
     for i in 1:n
-        x₀ = test_point(false, 1.0)
+        x₀ = test_point(false, 1.0; rng)
         d = Dict(x => x₀)
         b[i] = 1 / extract_numeric_val(Complex, substitute(eq, d))
         for j in 1:n
@@ -316,12 +316,12 @@ apply_sum_omega_rat(xs) = length(xs) == 1 ? Ω(xs[1]) : Ω(xs[1]) + apply_sum_om
 # Helper for rational rules - distribute Ω over product
 apply_prod_omega_rat(xs) = length(xs) == 1 ? Ω(xs[1]) : Ω(xs[1]) * apply_prod_omega_rat(xs[2:end])
 
-rational_rules = [
+make_rational_rules(rng) = [
     @rule Ω(+(~~xs)) => apply_sum_omega_rat(~~xs)
     @rule Ω(*(~~xs)) => apply_prod_omega_rat(~~xs)
     @rule Ω(^(~x::is_poly, ~k::is_neg_int)) => expand(
         ^(
-            decompose_rational(~x),
+            decompose_rational(~x; rng),
             -~k
         )
     )
@@ -331,18 +331,24 @@ rational_rules = [
     ) => expand(
         ~x *
             ^(
-            decompose_rational(~y),
+            decompose_rational(~y; rng),
             ~k
         )
     )
-    @rule Ω(~x / ~y::is_poly) => expand(~x * decompose_rational(~y))
+    @rule Ω(~x / ~y::is_poly) => expand(~x * decompose_rational(~y; rng))
     # @rule Ω(^(~x,~k)) => ^(~x, ~k)
-    @rule Ω(sqrt(~x::is_poly)) => prod(sqrt(f) for f in factor_poly(~x))
-    @rule Ω(log(~x::is_poly)) => sum(log(f) for f in factor_poly(~x))
+    @rule Ω(sqrt(~x::is_poly)) => prod(sqrt(f) for f in factor_poly(~x; rng))
+    @rule Ω(log(~x::is_poly)) => sum(log(f) for f in factor_poly(~x; rng))
     @rule Ω(~x) => ~x
 ]
 
-factor_rational(eq) = Prewalk(PassThrough(Chain(rational_rules)))(Ω(value(eq)))
+const DEFAULT_RATIONAL_RULES = make_rational_rules(TaskLocalRNG())
+rational_rules(::TaskLocalRNG) = DEFAULT_RATIONAL_RULES
+rational_rules(rng) = make_rational_rules(rng)
+
+function factor_rational(eq; rng = default_rng())
+    return Prewalk(PassThrough(Chain(rational_rules(rng))))(Ω(value(eq)))
+end
 
 ###############################################################################
 

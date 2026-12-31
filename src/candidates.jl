@@ -1,5 +1,5 @@
 """
-    generate_basis(eq, x, try_kernel = true)
+    generate_basis(eq, x, try_kernel = true; rng = Random.default_rng())
 
 Generate candidate antiderivative terms for a symbolic-numeric integration problem.
 
@@ -8,6 +8,7 @@ Generate candidate antiderivative terms for a symbolic-numeric integration probl
   - `eq`: Scalar symbolic integrand.
   - `x`: Independent symbolic variable.
   - `try_kernel`: Whether to factor candidate kernels before generating terms.
+  - `rng`: Random number generator used for polynomial root initialization.
 
 ## Returns
 
@@ -25,9 +26,10 @@ julia> !isempty(generate_basis(x^2, x))
 true
 ```
 """
-function generate_basis(eq, x, try_kernel = true)
+function generate_basis(eq, x, try_kernel = true; rng = default_rng())
+    rules = Chain(partial_int_rules(rng))
     if !try_kernel
-        S = sum(generate_homotopy(expr(eq), x))
+        S = sum(generate_homotopy(expr(eq), x, rules))
         return cache.(unique([equivalent(t, x) for t in terms(S)]))
     end
 
@@ -40,7 +42,7 @@ function generate_basis(eq, x, try_kernel = true)
         p = q / f
 
         if isdependent(p, x)
-            C₂ = generate_homotopy(p, x)
+            C₂ = generate_homotopy(p, x, rules)
         else
             C₂ = 1
         end

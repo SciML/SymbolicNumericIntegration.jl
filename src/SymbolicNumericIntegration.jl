@@ -4,6 +4,7 @@ using DataDrivenDiffEq: DataDrivenCommonOptions
 using DataDrivenSparse: STLSQ, SparseLinearSolver
 using DataStructures: Queue
 using LinearAlgebra: diag, qr
+using Random: AbstractRNG, TaskLocalRNG, default_rng
 using SpecialFunctions: cosint, erfi, expint, sinint
 using StatsAPI: coef
 using Statistics: mean, std
@@ -24,14 +25,19 @@ Internal configuration for the numerical verification stage of symbolic-numeric
 integration. This type and its fields are implementation details, not an extension
 interface or part of the public API.
 """
-struct NumericalPlan
+struct NumericalPlan{R <: AbstractRNG}
     abstol::Float64
     radius::Float64
     complex_plane::Bool
     opt
+    rng::R
 end
 
-default_plan() = NumericalPlan(1.0e-6, 5.0, true, STLSQ(exp.(-10:1:0)))
+function NumericalPlan(abstol, radius, complex_plane, opt; rng = default_rng())
+    return NumericalPlan{typeof(rng)}(abstol, radius, complex_plane, opt, rng)
+end
+
+default_plan(; rng = default_rng()) = NumericalPlan(1.0e-6, 5.0, true, STLSQ(exp.(-10:1:0)); rng)
 
 include("utils.jl")
 include("tree.jl")
