@@ -94,7 +94,7 @@ function accept_integral(sol, ans, x; radius = 1.0, abstol = 1.0e-3, n = 5)
         ϵ = zeros(n)
         for i in 1:n
             x₀ = test_point(true, radius, i, n)
-            ϵ[i] = value(abs(substitute(sol - ans, Dict(x => x₀))))
+            ϵ[i] = abs(Symbolics.value(substitute(sol - ans, Dict(x => x₀))))
         end
         return maximum(ϵ) - minimum(ϵ) <= abstol
     catch e
