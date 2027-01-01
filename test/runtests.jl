@@ -27,6 +27,9 @@ run_tests(;
         @safetestset "basis evaluator reuse" begin
             include("basis_evaluator_tests.jl")
         end
+        @safetestset "Axiom residuals" begin
+            include("axiom_tests.jl")
+        end
     end,
     qa = (; env = joinpath(@__DIR__, "qa"), body = joinpath(@__DIR__, "qa", "qa.jl")),
 )
